@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Mail, ArrowUpRight, Award, ShieldCheck } from "lucide-react";
+import { Mail, ArrowUpRight } from "lucide-react";
 import { Logo } from "./Logo";
 
 export function Footer() {
@@ -31,16 +31,9 @@ export function Footer() {
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-[34ch]">
               Connecting campus kitchens, restaurants, volunteer couriers, and community shelters to redirect edible surplus meals before spoilage.
             </p>
-            <div className="flex flex-col gap-2 items-start">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] border border-[var(--border)]">
-                <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>UN SDG 2: Zero Hunger</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium bg-[var(--highlight-tint)] text-[var(--text)] border border-[var(--border)]">
-                <ShieldCheck className="w-3.5 h-3.5 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
-                <span>UN SDG 12: Responsible Consumption</span>
-              </span>
-            </div>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Zero Hunger | Responsible Consumption
+            </p>
           </div>
 
           {/* Rescue Network */}
@@ -68,14 +61,13 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <a
-                  href="/#light-your-lantern"
-                  onClick={(e) => handleAnchorClick(e, "#light-your-lantern")}
+                <Link
+                  to="/recognition"
                   className="hover:text-[var(--link-and-focus)] transition-colors inline-flex items-center gap-1"
                 >
                   <span>Light your lantern</span>
                   <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

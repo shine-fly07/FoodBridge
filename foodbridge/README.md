@@ -10,7 +10,7 @@
 
 ## The problem it solves
 
-Dining halls, campus canteens, restaurants, and caterers frequently discard edible surplus food because manual coordination via calls or chat takes too long—while nearby shelters need dependable meals. FoodBridge connects donors, volunteer couriers, and community shelters in a single workflow with real-time safety countdowns, atomic pickup claiming, interactive map pins, and an auditable impact ledger supporting UN SDG 2 (Zero Hunger) and UN SDG 12 (Responsible Consumption).
+Dining halls, campus canteens, restaurants, and caterers frequently discard edible surplus food because manual coordination via calls or chat takes too long—while nearby shelters need dependable meals. FoodBridge connects donors, volunteer couriers, and community shelters in a single workflow with real-time safety countdowns, atomic pickup claiming, interactive map pins, and an auditable impact ledger aligned with Zero Hunger | Responsible Consumption.
 
 ---
 

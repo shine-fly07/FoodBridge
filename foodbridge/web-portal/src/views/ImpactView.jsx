@@ -67,8 +67,8 @@ export function ImpactView() {
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <div className="pb-6 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <span className="inline-flex px-2.5 py-0.5 rounded-[8px] text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] border border-[var(--border)]">
-            UN Sustainable Development Goals 2 and 12
+          <span className="text-xs text-[var(--text-secondary)] block">
+            Zero Hunger | Responsible Consumption
           </span>
           <h1 className="font-display text-3xl sm:text-[36px] font-bold text-[var(--text)] leading-tight">
             Quantified impact and community audits

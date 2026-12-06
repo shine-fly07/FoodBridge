@@ -92,7 +92,7 @@ function generateCertificatePng({ name, lantern, role, certificateId }) {
 
   ctx.fillStyle = palette.textSecondary;
   ctx.font = "18px Inter, sans-serif";
-  ctx.fillText("Supporting UN SDG 2 (Zero Hunger) and UN SDG 12 (Responsible Consumption)", 600, 560);
+  ctx.fillText("Zero Hunger | Responsible Consumption", 600, 560);
 
   ctx.fillStyle = palette.primary;
   ctx.font = "bold 18px monospace";

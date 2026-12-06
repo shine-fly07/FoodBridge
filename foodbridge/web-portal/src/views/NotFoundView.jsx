@@ -37,6 +37,10 @@ export function NotFoundView() {
           </Button>
         </Link>
       </div>
+
+      <p className="text-xs text-[var(--text-secondary)]">
+        Zero Hunger | Responsible Consumption
+      </p>
     </div>
   );
 }
