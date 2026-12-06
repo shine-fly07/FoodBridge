@@ -32,26 +32,26 @@ export async function runSeed() {
     const demoUsers = [
       {
         id: 1,
-        name: "Campus Canteen Manager",
+        name: "Campus Canteen Manager (Demo)",
         email: "donor@foodbridge.org",
         role: "donor",
-        org: "Green Valley Dining Hall",
+        org: "Green Valley Dining Hall [DEMO ONLY]",
         phone: "+91 98765 43210",
       },
       {
         id: 2,
-        name: "Courier Alex",
+        name: "Courier Alex (Demo)",
         email: "volunteer@foodbridge.org",
         role: "volunteer",
-        org: "Swift Rescue Network",
+        org: "Swift Rescue Network [DEMO ONLY]",
         phone: "+91 98765 43211",
       },
       {
         id: 3,
-        name: "Hope Shelter Staff",
+        name: "Hope Shelter Staff (Demo)",
         email: "ngo@foodbridge.org",
         role: "ngo",
-        org: "Hope Community Shelter",
+        org: "Hope Community Shelter [DEMO ONLY]",
         phone: "+91 98765 43212",
       },
     ];

@@ -7,8 +7,7 @@
     "start": "node --env-file=../.env src/server.js",
     "db:migrate": "node --env-file=../.env database/migrate.js",
     "db:seed": "node --env-file=../.env database/seed.js",
-    "db:init": "node --env-file=../.env database/migrate.js && node --env-file=../.env database/seed.js",
-    "db:setup": "node --env-file=../.env database/migrate.js && node --env-file=../.env database/seed.js",
+    "db:setup": "node --env-file=../.env database/migrate.js",
     "test": "node --env-file=../.env --test test/*.test.js"
   },
   "dependencies": {
