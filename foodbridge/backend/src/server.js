@@ -9,6 +9,7 @@ import { validateEnvironment } from "./config/env.js";
 import { pool, checkDbConnection } from "./config/db.js";
 import { AppError, globalErrorHandler } from "./middleware/errors.js";
 import { authenticate, requireRole } from "./middleware/auth.js";
+import { validateBody } from "./middleware/validation.js";
 import {
   signupUser,
   loginUser,
@@ -16,16 +17,32 @@ import {
   getPartners,
 } from "./controllers/userController.js";
 import {
+  createListingSchema,
+  acceptNgoSchema,
   listListings,
   createListing,
+  acceptNgoListing,
   claimListing,
+  arriveListing,
   collectListing,
+  startDeliveryListing,
+  arriveDropoffListing,
+  deliverListing,
   distributeListing,
   cancelListing,
+  notifyVolunteers,
   monthlyImpact,
   pipelineSummary,
   sweepExpiredListings,
 } from "./controllers/listingController.js";
+import {
+  issueCertificate,
+  getCertificateById,
+} from "./controllers/certificateController.js";
+import {
+  reverseGeocode,
+  geocodeAddress,
+} from "./controllers/mapController.js";
 import {
   submitScore,
   getLeaderboard,
@@ -45,12 +62,27 @@ const app = express();
 // Security headers
 app.use(helmet());
 
-// CORS configuration
-const origins = (process.env.CORS_ORIGIN ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+// CORS configuration (driven by CORS_ORIGIN env var)
+const allowedOrigins = (process.env.CORS_ORIGIN ?? "")
+  .split(",")
+  .map((s) => s.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: origins.length ? origins : true,
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.length === 0) {
+        return callback(null, true);
+      }
+      const normalized = origin.replace(/\/+$/, "");
+      if (allowedOrigins.includes(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new AppError("CORS_FORBIDDEN", 403, `Origin ${origin} is not allowed by CORS policy.`));
+    },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-user-id", "x-api-key"],
   })
 );
 
@@ -110,11 +142,25 @@ app.get("/api/users", getPartners); // backwards-compatible safe partner summary
 
 // --- Core Surplus Food Pipeline ---
 app.get("/api/listings", listListings);
-app.post("/api/listings", authenticate, requireRole("donor"), createListing);
+app.post("/api/listings", authenticate, requireRole("donor"), validateBody(createListingSchema), createListing);
+app.post("/api/listings/:id/accept-ngo", authenticate, requireRole("ngo"), validateBody(acceptNgoSchema), acceptNgoListing);
 app.post("/api/listings/:id/claim", authenticate, requireRole("volunteer"), claimListing);
+app.post("/api/listings/:id/arrive", authenticate, requireRole("volunteer"), arriveListing);
 app.post("/api/listings/:id/collect", authenticate, requireRole("volunteer"), collectListing);
+app.post("/api/listings/:id/start-delivery", authenticate, requireRole("volunteer"), startDeliveryListing);
+app.post("/api/listings/:id/arrive-dropoff", authenticate, requireRole("volunteer"), arriveDropoffListing);
+app.post("/api/listings/:id/deliver", authenticate, requireRole("volunteer"), deliverListing);
 app.post("/api/listings/:id/distribute", authenticate, requireRole("ngo"), distributeListing);
 app.post("/api/listings/:id/cancel", authenticate, requireRole("donor"), cancelListing);
+app.post("/api/volunteer-alerts", authenticate, requireRole("ngo"), notifyVolunteers);
+
+// --- Map & Geocoding (Nominatim rate-limited & cached) ---
+app.get("/api/map/reverse", reverseGeocode);
+app.get("/api/map/geocode", geocodeAddress);
+
+// --- Social Service Recognition Certificates ---
+app.post("/api/certificates", authenticate, issueCertificate);
+app.get("/api/certificates/:id", getCertificateById);
 
 // --- Impact Metrics ---
 app.get("/api/impact/summary", pipelineSummary);
