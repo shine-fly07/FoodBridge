@@ -1,100 +1,234 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Truck,
-  Building2,
   ArrowRight,
-  Utensils,
-  Leaf,
-  Clock,
+  Building2,
   CheckCircle2,
-  AlertTriangle,
-  Compass,
+  Clock,
+  Flame,
   MapPin,
-  Award,
   ShieldCheck,
+  Truck,
+  Utensils,
 } from "lucide-react";
+import { HeroScene } from "../components/hero/HeroScene";
+import {
+  HERO_TEXT_COLORS,
+  computeScrollProgress,
+  dampProgress,
+} from "../components/hero/heroSceneMath";
+import { RevealSection } from "../components/motion/RevealSection";
 import { Button } from "../components/ui/Button";
-import { Badge } from "../components/ui/Badge";
 import { ExpiryBadge } from "../components/ui/ExpiryBadge";
-import { EmptyState } from "../components/ui/EmptyState";
-import { useAuth } from "../context/AuthContext";
-import { useToast } from "../components/ui/Toast";
 import { LandingHeroStats } from "./landing/LandingHeroStats";
 import { LandingImpactCalculator } from "./landing/LandingImpactCalculator";
-import { LandingFaqAccordion } from "./landing/LandingFaqAccordion";
-import { LightYourLantern } from "./landing/LightYourLantern";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../components/ui/Toast";
+
+const LANTERN_TEASER_VARS = [
+  { name: "Hope", cssVar: "--lantern-hope" },
+  { name: "Kindness", cssVar: "--lantern-kindness" },
+  { name: "Community", cssVar: "--lantern-community" },
+  { name: "Gratitude", cssVar: "--lantern-gratitude" },
+  { name: "Courage", cssVar: "--lantern-courage" },
+  { name: "Care", cssVar: "--lantern-care" },
+];
+
+function MiniLantern({ cssVar }) {
+  const color = `var(${cssVar})`;
+  return (
+    <svg width="28" height="28" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <circle cx="18" cy="18" r="16" fill={color} fillOpacity="0.14" />
+      <path d="M18 5V8" stroke={color} strokeWidth="2" strokeLinecap="round" />
+      <rect x="12" y="8" width="12" height="3" rx="1.5" fill={color} />
+      <rect x="10" y="11" width="16" height="15" rx="4" fill={color} fillOpacity="0.2" stroke={color} strokeWidth="2" />
+      <path
+        d="M18 14C19.8 16.2 20.5 18 20.5 19.5C20.5 21 19.4 22.2 18 22.2C16.6 22.2 15.5 21 15.5 19.5C15.5 18 16.2 16.2 18 14Z"
+        fill={color}
+      />
+      <rect x="13" y="26" width="10" height="3" rx="1.5" fill={color} />
+    </svg>
+  );
+}
 
 export function LandingView({
-  listings = [],
+  totalDivertedMeals = 0,
   availableListings = [],
   loading = false,
   onAction = () => {},
+  onHeroStateChange = () => {},
 }) {
-  const { currentUser, activeRole, setActiveRole, openAuthModal } = useAuth();
+  const { currentUser, activeRole, openAuthModal } = useAuth();
   const toast = useToast();
 
-  const [simStep, setSimStep] = useState(1);
-  const simSteps = [
-    {
-      num: 1,
-      tabLabel: "1. Post",
-      status: "Available",
-      badgeVariant: "success",
-      desc: "Kitchen closes dinner service with untouched meals and posts portion estimates plus a verified holding window.",
-      progress: 33,
-      meta: "Dining dock • Safe holding window active",
-      portalPath: "/donate",
-      portalRole: "donor",
-      portalLabel: "Open donor hub",
-      nextLabel: "Next: courier claim",
-    },
-    {
-      num: 2,
-      tabLabel: "2. Claim",
-      status: "Claimed",
-      badgeVariant: "info",
-      desc: "A nearby volunteer courier claims the pickup route and navigates directly to the kitchen loading dock.",
-      progress: 67,
-      meta: "Courier assigned • Route locked",
-      portalPath: "/courier",
-      portalRole: "volunteer",
-      portalLabel: "Open courier board",
-      nextLabel: "Next: shelter confirmation",
-    },
-    {
-      num: 3,
-      tabLabel: "3. Deliver",
-      status: "Confirmed",
-      badgeVariant: "success",
-      desc: "Meals arrive at the partner shelter and portion counts are recorded to the public diversion ledger.",
-      progress: 100,
-      meta: "Receipt confirmed by shelter staff",
-      portalPath: "/ngo",
-      portalRole: "ngo",
-      portalLabel: "Open shelter hub",
-      nextLabel: "Restart sample",
-    },
-  ];
+  const wrapperRef = useRef(null);
+  const sceneRef = useRef(null);
+  const targetPRef = useRef(0);
+  const currentPRef = useRef(0);
+  const rafRef = useRef(null);
+  const heroInViewRef = useRef(true);
+  const lastIsNightRef = useRef(false);
 
-  const currentSim = simSteps[simStep - 1];
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== "undefined"
+      ? Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+      : false
+  );
+  const [isCoarsePointer, setIsCoarsePointer] = useState(() =>
+    typeof window !== "undefined"
+      ? Boolean(window.matchMedia?.("(pointer: coarse)")?.matches)
+      : false
+  );
+  const [heroIsNight, setHeroIsNight] = useState(false);
+  const [manualNight, setManualNight] = useState(false);
 
-  function handleNextSimStep() {
-    setSimStep((prev) => (prev === 3 ? 1 : prev + 1));
-  }
+  // Dynamic example timestamps for the live-ticking timeline pills
+  const exampleDeadlines = useMemo(() => {
+    const now = Date.now();
+    return {
+      safe: new Date(now + 150 * 60000).toISOString(),
+      urgent: new Date(now + 80 * 60000).toISOString(),
+      critical: new Date(now + 25 * 60000).toISOString(),
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const rm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const cp = window.matchMedia("(pointer: coarse)");
+    const onRm = () => setReducedMotion(rm.matches);
+    const onCp = () => setIsCoarsePointer(cp.matches);
+    rm.addEventListener?.("change", onRm);
+    cp.addEventListener?.("change", onCp);
+    return () => {
+      rm.removeEventListener?.("change", onRm);
+      cp.removeEventListener?.("change", onCp);
+    };
+  }, []);
+
+  const syncDiscreteState = (p) => {
+    const nextNight = p >= 0.5;
+    if (nextNight !== lastIsNightRef.current) {
+      lastIsNightRef.current = nextNight;
+      setHeroIsNight(nextNight);
+      onHeroStateChange({ inView: heroInViewRef.current, isNight: nextNight });
+    }
+  };
+
+  // Scroll-linked hero animation (disabled under prefers-reduced-motion)
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    const initialP = reducedMotion ? 0.35 : 0;
+    targetPRef.current = initialP;
+    currentPRef.current = initialP;
+    sceneRef.current?.applyProgress(initialP);
+    syncDiscreteState(initialP);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.some((e) => e.isIntersecting);
+        heroInViewRef.current = visible;
+        onHeroStateChange({ inView: visible, isNight: lastIsNightRef.current });
+        if (!visible && rafRef.current) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        } else if (visible && !reducedMotion) {
+          scheduleFrame();
+        }
+      },
+      { threshold: 0.01 }
+    );
+    observer.observe(wrapper);
+
+    function step() {
+      rafRef.current = null;
+      if (!heroInViewRef.current) return;
+      const { next, settled } = dampProgress(currentPRef.current, targetPRef.current, 0.12, 0.001);
+      currentPRef.current = next;
+      sceneRef.current?.applyProgress(next);
+      syncDiscreteState(next);
+      if (!settled) {
+        rafRef.current = requestAnimationFrame(step);
+      }
+    }
+
+    function scheduleFrame() {
+      if (!rafRef.current && heroInViewRef.current) {
+        rafRef.current = requestAnimationFrame(step);
+      }
+    }
+
+    if (reducedMotion) {
+      return () => {
+        observer.disconnect();
+        onHeroStateChange({ inView: false, isNight: false });
+      };
+    }
+
+    const handleScroll = () => {
+      if (!wrapperRef.current) return;
+      const rect = wrapperRef.current.getBoundingClientRect();
+      const scrolled = Math.max(0, -rect.top);
+      targetPRef.current = computeScrollProgress(scrolled, rect.height, window.innerHeight);
+      scheduleFrame();
+    };
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", handleScroll, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      onHeroStateChange({ inView: false, isNight: false });
+    };
+  }, [reducedMotion]);
+
+  // Cross-fade between p = 0.1 and p = 1 over 400ms for reduced-motion / touch toggle
+  const handleSceneToggle = () => {
+    const nextNight = !manualNight;
+    setManualNight(nextNight);
+    const startP = currentPRef.current;
+    const endP = nextNight ? 1 : 0.1;
+    targetPRef.current = endP;
+
+    const startTime = performance.now();
+    const duration = 400;
+
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+
+    const animateToggle = (now) => {
+      const elapsed = Math.min((now - startTime) / duration, 1);
+      const nextP = startP + (endP - startP) * elapsed;
+      currentPRef.current = nextP;
+      sceneRef.current?.applyProgress(nextP);
+      syncDiscreteState(nextP);
+      if (elapsed < 1) {
+        rafRef.current = requestAnimationFrame(animateToggle);
+      } else {
+        rafRef.current = null;
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(animateToggle);
+  };
 
   const handleTeaserClaim = async (listingId) => {
     if (!currentUser) {
-      toast.info("Sign in as a volunteer courier to claim this pickup.");
+      toast.info("Sign in with a volunteer courier account to claim this pickup.");
       openAuthModal({
         role: "volunteer",
         tab: "quick",
         onLoginSuccess: async () => {
           try {
             await onAction(listingId, "claim");
-            toast.success("Pickup claimed. View active deliveries on the Courier board.");
+            toast.success("Pickup claimed. Open the courier board to track progress.");
           } catch (err) {
-            toast.error(err.message || "Could not claim this batch. Refresh and try another listing.");
+            toast.error(err.message || "Could not claim this batch.");
           }
         },
       });
@@ -109,9 +243,9 @@ export function LandingView({
         onLoginSuccess: async () => {
           try {
             await onAction(listingId, "claim");
-            toast.success("Pickup claimed. View active deliveries on the Courier board.");
+            toast.success("Pickup claimed. Open the courier board to track progress.");
           } catch (err) {
-            toast.error(err.message || "Could not claim this batch. Refresh and try another listing.");
+            toast.error(err.message || "Could not claim this batch.");
           }
         },
       });
@@ -120,384 +254,324 @@ export function LandingView({
 
     try {
       await onAction(listingId, "claim");
-      toast.success("Pickup claimed. View active deliveries on the Courier board.");
+      toast.success("Pickup claimed. Open the courier board to track progress.");
     } catch (err) {
-      toast.error(err.message || "Could not claim this batch. Refresh and try another listing.");
+      toast.error(err.message || "Could not claim this batch.");
     }
   };
 
+  const heroFg = heroIsNight ? HERO_TEXT_COLORS.night : HERO_TEXT_COLORS.day;
+  const primaryBtnStyle = heroIsNight
+    ? { backgroundColor: "#f9e1e7", color: "#22070f", borderColor: "transparent" }
+    : { backgroundColor: "#3a1220", color: "#fbf4ef", borderColor: "transparent" };
+  const secondaryBtnStyle = heroIsNight
+    ? {
+        backgroundColor: "rgba(251, 244, 239, 0.18)",
+        color: "#f6ebee",
+        borderColor: "rgba(246, 235, 238, 0.42)",
+      }
+    : {
+        backgroundColor: "rgba(255, 255, 255, 0.80)",
+        color: "#3a1220",
+        borderColor: "rgba(58, 18, 32, 0.28)",
+      };
+
   const teaserListings = availableListings.slice(0, 3);
+  const initialSceneP = reducedMotion ? 0.35 : 0;
 
   return (
-    <div className="space-y-12 sm:space-y-16 pb-16">
-      {/* SECTION 1: HERO */}
-      <section id="home" className="pt-8 sm:pt-12 pb-12 border-b border-[var(--border)] bg-[var(--background)]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            <div className="lg:col-span-7 space-y-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[8px] bg-[var(--secondary-soft)] border border-[var(--border)] text-xs font-semibold text-[var(--text-on-secondary)]">
-                  <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>UN SDG 2: Zero Hunger</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[8px] bg-[var(--highlight-tint)] border border-[var(--border)] text-xs font-semibold text-[var(--text)]">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
-                  <span>UN SDG 12: Responsible Consumption</span>
-                </span>
-              </div>
+    <div>
+      {/* PART 1 & 2: SCROLL-DRIVEN SUNRISE-TO-NIGHT HERO */}
+      <section
+        ref={wrapperRef}
+        id="home"
+        aria-label="FoodBridge introduction"
+        className={`-mt-16 relative ${reducedMotion ? "h-[100svh] min-h-[580px]" : "fb-hero-wrapper"}`}
+      >
+        <div className="sticky top-0 h-[100svh] w-full overflow-hidden">
+          <HeroScene ref={sceneRef} initialP={initialSceneP} />
 
-              <h1 className="font-display text-3xl sm:text-[40px] font-bold tracking-tight leading-[1.15] text-[var(--text)]">
-                Turn surplus kitchen meals into verified community deliveries.
+          {/* Centered hero copy (~7% below navbar) */}
+          <div className="absolute inset-x-0 top-[calc(64px+5%)] sm:top-[calc(64px+7%)] z-10 px-4 sm:px-6">
+            <div className="max-w-2xl mx-auto text-center space-y-4">
+              <h1
+                className="font-display text-[28px] sm:text-[40px] font-bold tracking-tight leading-[1.14] transition-colors duration-400"
+                style={{ color: heroFg }}
+              >
+                Turn surplus kitchen meals into verified community deliveries
               </h1>
 
-              <p className="text-base text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-                FoodBridge connects campus dining halls, canteens, and restaurants with volunteer couriers and local shelters before food-safety windows expire.
+              <p
+                className="text-sm sm:text-base leading-relaxed max-w-[60ch] mx-auto transition-colors duration-400"
+                style={{ color: heroFg }}
+              >
+                Campus dining halls, canteens, and restaurants matched with volunteer couriers and shelters before food-safety windows expire.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Button to="/donate" variant="primary" size="lg">
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <Link
+                  to="/donate"
+                  style={primaryBtnStyle}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-[8px] border text-sm font-semibold transition-colors duration-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-and-focus)]"
+                >
                   <span>Donate surplus food</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Button>
+                </Link>
 
-                <Button to="/courier" variant="secondary" size="lg">
+                <Link
+                  to="/courier"
+                  style={secondaryBtnStyle}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded-[8px] border text-sm font-semibold backdrop-blur-xs transition-colors duration-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-and-focus)]"
+                >
                   <Truck className="w-4 h-4" aria-hidden="true" />
                   <span>View volunteer board</span>
-                </Button>
+                </Link>
               </div>
 
-              <LandingHeroStats />
-            </div>
+              <p
+                className="text-xs font-medium tracking-wide pt-1 transition-colors duration-400"
+                style={{ color: heroFg }}
+              >
+                Zero Hunger | Responsible Consumption
+              </p>
 
-            {/* 3-Stage Walkthrough Card */}
-            <div className="lg:col-span-5">
-              <div className="fb-card p-6 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-                  <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[var(--text)] uppercase">
-                    <span className="w-2 h-2 rounded-full bg-[var(--link-and-focus)]" aria-hidden="true" />
-                    <span>Sample workflow</span>
-                  </div>
-                  <span className="text-xs font-mono text-[var(--text-secondary)] px-2.5 py-0.5 rounded-[8px] bg-[var(--background)] border border-[var(--border)]">
-                    Stage {simStep} of 3
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5 p-1 bg-[var(--secondary-soft)] rounded-[8px] border border-[var(--border)] text-xs font-semibold">
-                  {simSteps.map((s) => (
-                    <button
-                      key={s.num}
-                      type="button"
-                      onClick={() => setSimStep(s.num)}
-                      className={`py-1.5 rounded-[6px] transition-colors text-center cursor-pointer ${
-                        simStep === s.num
-                          ? "bg-[var(--surface)] text-[var(--link-and-focus)] shadow-[var(--shadow-subtle)]"
-                          : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
-                      }`}
-                    >
-                      {s.tabLabel}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="p-4 rounded-[8px] bg-[var(--background)] border border-[var(--border)] space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <Badge variant={currentSim.badgeVariant}>{currentSim.status}</Badge>
-                    <span className="text-xs text-[var(--text-secondary)] font-mono">
-                      Step {simStep}/3
-                    </span>
-                  </div>
-
-                  <p className="font-display text-base font-semibold text-[var(--text)]">
-                    Prepared surplus meal batch
-                  </p>
-
-                  <p className="text-xs text-[var(--text-secondary)] flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
-                    <span>{currentSim.meta}</span>
-                  </p>
-
-                  <div className="w-full bg-[var(--secondary-soft)] h-2 rounded-full overflow-hidden">
-                    <div
-                      className="bg-[var(--link-and-focus)] h-full transition-all duration-300 rounded-full"
-                      style={{ width: `${currentSim.progress}%` }}
-                    />
-                  </div>
-
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-                    {currentSim.desc}
-                  </p>
-                </div>
-
-                <div className="pt-1 flex flex-col sm:flex-row items-center gap-2.5">
-                  <Button
-                    to={currentSim.portalPath}
-                    variant="primary"
-                    size="sm"
-                    className="w-full sm:flex-1"
-                    onClick={() => setActiveRole(currentSim.portalRole)}
-                  >
-                    <span>{currentSim.portalLabel}</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </Button>
-                  <Button
+              {(reducedMotion || isCoarsePointer) && (
+                <div className="pt-1">
+                  <button
                     type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleNextSimStep}
-                    className="w-full sm:flex-1"
+                    aria-pressed={manualNight}
+                    onClick={handleSceneToggle}
+                    style={secondaryBtnStyle}
+                    className="inline-flex items-center px-3 py-1.5 rounded-[8px] border text-xs font-semibold backdrop-blur-xs cursor-pointer transition-colors duration-400"
                   >
-                    <span>{currentSim.nextLabel}</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </Button>
+                    {manualNight ? "Switch to day" : "Switch to night"}
+                  </button>
                 </div>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom fade into active theme background */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-32 z-10"
+            style={{ background: "linear-gradient(to bottom, transparent, var(--background))" }}
+          />
+        </div>
+      </section>
+
+      {/* a. IMPACT STRIP */}
+      <section className="bg-[var(--surface)] border-y border-[var(--border)] py-16 md:py-24">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+          <RevealSection>
+            <LandingHeroStats totalDivertedMeals={totalDivertedMeals} />
+          </RevealSection>
+        </div>
+      </section>
+
+      {/* b. HOW IT WORKS (HORIZONTAL 3-STEP TIMELINE + EXAMPLE PILLS) */}
+      <section id="how-it-works" className="bg-[var(--highlight-tint)] border-b border-[var(--border)] py-16 md:py-24">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <RevealSection className="space-y-2 max-w-[62ch]">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
+              How it works
+            </h2>
+            <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+              Three verified stages move edible surplus food from closing kitchens to community shelters within safe holding windows.
+            </p>
+          </RevealSection>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                step: "1",
+                title: "Post surplus batch",
+                desc: "Dining staff enter food descriptions, portion count, dock coordinates, and holding deadline.",
+              },
+              {
+                step: "2",
+                title: "Claim and transport",
+                desc: "A shelter confirms drop-off and a volunteer courier claims and delivers the batch.",
+              },
+              {
+                step: "3",
+                title: "Confirm and record",
+                desc: "Shelter receipt logs verified meals and waste diversion to the public ledger.",
+              },
+            ].map((item, idx) => (
+              <RevealSection key={item.step} delayMs={idx * 70}>
+                <div className="fb-card p-6 h-full space-y-3 bg-[var(--surface)]">
+                  <div className="w-8 h-8 rounded-[8px] bg-[var(--primary-button)] text-[var(--text-on-primary)] font-semibold text-sm flex items-center justify-center">
+                    {item.step}
+                  </div>
+                  <h3 className="font-display text-xl font-semibold text-[var(--text)]">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              </RevealSection>
+            ))}
+          </div>
+
+          <RevealSection delayMs={150}>
+            <div className="fb-card p-5 bg-[var(--surface)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+                <Clock className="w-4 h-4 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
+                <span>Example timers shown on active batches:</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <ExpiryBadge expiresAt={exampleDeadlines.safe} />
+                <ExpiryBadge expiresAt={exampleDeadlines.urgent} />
+                <ExpiryBadge expiresAt={exampleDeadlines.critical} />
               </div>
             </div>
+          </RevealSection>
+        </div>
+      </section>
+
+      {/* c. WHO IT'S FOR */}
+      <section id="roles" className="bg-[var(--background)] border-b border-[var(--border)] py-16 md:py-24">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <RevealSection className="space-y-2 max-w-[60ch]">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
+              Who it&apos;s for
+            </h2>
+            <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+              Dedicated boards keep posting, dispatch, and shelter receipt clear for every participant.
+            </p>
+          </RevealSection>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                icon: Utensils,
+                title: "Kitchens",
+                desc: "Campus dining halls, canteens, and restaurants post portion estimates and pickup pins in under a minute.",
+                to: "/donate",
+                cta: "Open donor hub",
+              },
+              {
+                icon: Truck,
+                title: "Couriers",
+                desc: "Student and local volunteers claim short-distance routes and update pickup and drop-off milestones.",
+                to: "/courier",
+                cta: "View courier board",
+              },
+              {
+                icon: Building2,
+                title: "Shelters",
+                desc: "Community shelters accept open batches, assign drop-off pins, and confirm incoming meal counts.",
+                to: "/ngo",
+                cta: "Access shelter hub",
+              },
+            ].map((card, idx) => (
+              <RevealSection key={card.title} delayMs={idx * 70}>
+                <div className="fb-card fb-card--interactive p-6 h-full flex flex-col justify-between space-y-6 bg-[var(--surface)]">
+                  <div className="space-y-3">
+                    <div className="w-10 h-10 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] flex items-center justify-center">
+                      <card.icon className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <h3 className="font-display text-xl font-semibold text-[var(--text)]">
+                      {card.title}
+                    </h3>
+                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                      {card.desc}
+                    </p>
+                  </div>
+                  <Link
+                    to={card.to}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--link-and-focus)] hover:underline"
+                  >
+                    <span>{card.cta}</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              </RevealSection>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* SECTION 2: PARTICIPATION PATHS */}
-      <section id="roles" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="text-center max-w-[60ch] mx-auto space-y-2">
-          <span className="inline-flex px-3 py-1 rounded-[8px] text-xs font-semibold text-[var(--text-on-secondary)] bg-[var(--secondary-soft)] border border-[var(--border)]">
-            Participation paths
-          </span>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
-            Choose how your organization participates
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)] mx-auto max-w-[60ch]">
-            Separate operational hubs give kitchens, volunteer couriers, and community shelters focused tools without clutter.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="fb-card fb-card--interactive p-6 flex flex-col justify-between space-y-6">
-            <div className="space-y-3">
-              <div className="w-10 h-10 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] flex items-center justify-center">
-                <Utensils className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h3 className="font-display text-xl font-semibold text-[var(--text)]">
-                Post surplus food
-              </h3>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-                For campus dining halls, hostels, and restaurants. Publish portion counts, pickup dock coordinates, and a verified holding window.
-              </p>
-            </div>
-            <Button to="/donate" variant="primary" size="md" className="w-full">
-              <span>Open donor hub</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Button>
-          </div>
-
-          <div className="fb-card fb-card--interactive p-6 flex flex-col justify-between space-y-6">
-            <div className="space-y-3">
-              <div className="w-10 h-10 rounded-[8px] bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] flex items-center justify-center">
-                <Truck className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h3 className="font-display text-xl font-semibold text-[var(--text)]">
-                Deliver locally
-              </h3>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-                For student and community couriers. Claim open batches within walking or cycling distance and log handoff milestones.
-              </p>
-            </div>
-            <Button to="/courier" variant="secondary" size="md" className="w-full">
-              <span>View courier board</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Button>
-          </div>
-
-          <div className="fb-card fb-card--interactive p-6 flex flex-col justify-between space-y-6">
-            <div className="space-y-3">
-              <div className="w-10 h-10 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] flex items-center justify-center">
-                <Building2 className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h3 className="font-display text-xl font-semibold text-[var(--text)]">
-                Receive for shelters
-              </h3>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-                For NGOs and community kitchens. Accept available donations, lock shelter drop-off locations, and confirm final receipt.
-              </p>
-            </div>
-            <Button to="/ngo" variant="outline" size="md" className="w-full">
-              <span>Access shelter hub</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 3: HOW IT WORKS (SHORT 3-STEP FLOW + TIMER LEGEND) */}
-      <section id="how-it-works" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="text-center max-w-[60ch] mx-auto space-y-2">
-          <span className="inline-flex px-3 py-1 rounded-[8px] text-xs font-semibold text-[var(--text-on-secondary)] bg-[var(--secondary-soft)] border border-[var(--border)]">
-            How it works
-          </span>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
-            Three steps from kitchen dock to shelter table
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)] mx-auto max-w-[60ch]">
-            Every rescue batch follows an auditable handoff sequence governed by food-safety timers.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="fb-card p-6 space-y-3">
-            <div className="w-8 h-8 rounded-[8px] bg-[var(--primary-button)] text-[var(--text-on-primary)] font-semibold flex items-center justify-center text-sm">
-              1
-            </div>
-            <h3 className="font-display text-xl font-semibold text-[var(--text)]">
-              Post surplus batch
-            </h3>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-              Dining staff log prepared dish descriptions, portion count, dock coordinates, and a safe-until deadline.
-            </p>
-          </div>
-
-          <div className="fb-card p-6 space-y-3">
-            <div className="w-8 h-8 rounded-[8px] bg-[var(--accent)] text-[var(--accent-text)] font-semibold flex items-center justify-center text-sm">
-              2
-            </div>
-            <h3 className="font-display text-xl font-semibold text-[var(--text)]">
-              Claim and transport
-            </h3>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-              An NGO locks drop-off coordinates and a volunteer courier claims and delivers the batch while updating live pickup status.
-            </p>
-          </div>
-
-          <div className="fb-card p-6 space-y-3">
-            <div className="w-8 h-8 rounded-[8px] bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] border border-[var(--border)] font-semibold flex items-center justify-center text-sm">
-              3
-            </div>
-            <h3 className="font-display text-xl font-semibold text-[var(--text)]">
-              Confirm and record
-            </h3>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-              Shelter staff verify meal arrival; verified portions and waste-diversion metrics update the public ledger automatically.
-            </p>
-          </div>
-        </div>
-
-        <div className="fb-card p-6 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)] uppercase tracking-wider">
-            <Clock className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
-            <span>Safety countdown states</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold bg-[var(--status-success-bg)] text-[var(--status-success-text)] border border-[var(--status-success-border)]">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Safe window: over 2 hours left</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold bg-[var(--accent)] text-[var(--accent-text)]">
-              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Urgent window: 1 to 2 hours left</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold bg-[var(--status-error-bg)] text-[var(--status-error-text)] border border-[var(--status-error-border)]">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Critical window: under 1 hour left</span>
-            </span>
-          </div>
-          <p className="text-xs text-[var(--text-secondary)] pt-2 border-t border-[var(--border)] max-w-[70ch]">
-            Listings whose holding window expires before pickup are automatically hidden from active dispatch to uphold food safety.
-          </p>
-        </div>
-      </section>
-
-      {/* SECTION 4: LIVE SURPLUS TEASER */}
-      <section id="live-surplus" className="py-12 bg-[var(--surface)] border-y border-[var(--border)]">
+      {/* d. LIVE BOARD */}
+      <section id="live-surplus" className="bg-[var(--surface)] border-b border-[var(--border)] py-16 md:py-24">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <RevealSection className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1.5">
-              <span className="inline-flex px-3 py-1 rounded-[8px] text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] border border-[var(--border)]">
-                Live board
-              </span>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
-                Active listings awaiting pickup
+                Live board
               </h2>
-              <p className="text-sm text-[var(--text-secondary)] max-w-[70ch]">
-                Current batches posted by dining partners with active safety countdowns.
+              <p className="text-sm text-[var(--text-secondary)] max-w-[65ch]">
+                Active surplus listings currently awaiting volunteer pickup.
               </p>
             </div>
-
             <Button to="/courier" variant="secondary" size="sm">
-              <span>View full courier board</span>
+              <span>Full courier board</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Button>
-          </div>
+          </RevealSection>
 
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6" aria-busy="true">
               {[1, 2, 3].map((idx) => (
-                <div key={idx} className="fb-card p-6 space-y-3 animate-pulse">
+                <div key={idx} className="fb-card p-6 space-y-3 animate-pulse bg-[var(--background)]">
                   <div className="h-5 w-2/3 bg-[var(--secondary-soft)] rounded-[8px]" />
                   <div className="h-4 w-24 bg-[var(--secondary-soft)] rounded-[8px]" />
                   <div className="h-3 w-full bg-[var(--secondary-soft)] rounded-[8px]" />
-                  <div className="h-9 w-full bg-[var(--secondary-soft)] rounded-[8px] mt-4" />
                 </div>
               ))}
             </div>
           ) : teaserListings.length === 0 ? (
-            <EmptyState
-              title="No active surplus batches right now"
-              message="Partner kitchens publish surplus food at the end of dining service. Check back shortly or open the courier board for updates."
-              action={
-                <Button to="/donate" variant="secondary" size="sm">
-                  Post a surplus batch
-                </Button>
-              }
-            />
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 rounded-[12px] bg-[var(--background)] border border-[var(--border)] text-sm">
+              <span className="text-[var(--text-secondary)]">
+                No active surplus listings right now.
+              </span>
+              <Link
+                to="/donate"
+                className="font-semibold text-[var(--link-and-focus)] hover:underline inline-flex items-center gap-1"
+              >
+                <span>Post a surplus batch</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {teaserListings.map((listing) => {
+              {teaserListings.map((listing, idx) => {
                 const expiresAt = listing.expiresAt || listing.expires_at || listing.safe_until;
-                const pickupAddr = listing.pickupAddress || listing.pickup_address || "Pickup address provided";
-                const donorName = listing.donor?.name || listing.donor_name || listing.donor?.org || listing.donor_org;
+                const pickupDisplay =
+                  listing.pickupShortLabel || listing.pickupAddress || listing.pickup_address || "Pickup dock";
                 return (
-                  <div
-                    key={listing.id}
-                    className="fb-card fb-card--interactive p-6 flex flex-col justify-between bg-[var(--background)] space-y-4"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-2">
+                  <RevealSection key={listing.id} delayMs={idx * 70}>
+                    <div className="fb-card fb-card--interactive p-5 h-full flex flex-col justify-between bg-[var(--background)] space-y-4">
+                      <div className="space-y-3">
                         <h3 className="font-display text-lg font-semibold text-[var(--text)] leading-snug">
                           {listing.title}
                         </h3>
-                        <Badge variant="success">Available</Badge>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--surface)] text-xs font-semibold text-[var(--text)] border border-[var(--border)]">
-                          <Utensils className="w-3.5 h-3.5 text-[var(--link-and-focus)]" aria-hidden="true" />
-                          <span>{listing.meals} servings</span>
-                        </span>
-
-                        {expiresAt && <ExpiryBadge expiresAt={expiresAt} />}
-                      </div>
-
-                      <div className="text-xs text-[var(--text-secondary)] space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
-                          <span className="truncate">{pickupAddr}</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-[var(--surface)] text-xs font-semibold text-[var(--text)] border border-[var(--border)]">
+                            <Utensils className="w-3.5 h-3.5 text-[var(--link-and-focus)]" aria-hidden="true" />
+                            <span>{listing.meals} servings</span>
+                          </span>
+                          {expiresAt && <ExpiryBadge expiresAt={expiresAt} />}
                         </div>
-                        {donorName && (
-                          <div className="text-xs text-[var(--text-secondary)] pl-5">
-                            Donor: {donorName}
-                          </div>
-                        )}
+                        <div className="text-xs text-[var(--text-secondary)] flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
+                          <span className="truncate">{pickupDisplay}</span>
+                        </div>
                       </div>
-                    </div>
 
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      className="w-full"
-                      onClick={() => handleTeaserClaim(listing.id)}
-                    >
-                      <span>Claim as volunteer</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </Button>
-                  </div>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => handleTeaserClaim(listing.id)}
+                      >
+                        <span>Claim pickup</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </RevealSection>
                 );
               })}
             </div>
@@ -505,175 +579,120 @@ export function LandingView({
         </div>
       </section>
 
-      {/* SECTION 5: LIGHT YOUR LANTERN */}
-      <LightYourLantern listings={listings} />
-
-      {/* SECTION 6: RATIONALE & CALCULATOR */}
-      <section id="problem" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="text-center max-w-[60ch] mx-auto space-y-2">
-          <span className="inline-flex px-3 py-1 rounded-[8px] text-xs font-semibold text-[var(--text-on-secondary)] bg-[var(--secondary-soft)] border border-[var(--border)]">
-            Environmental rationale
-          </span>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
-            Converting kitchen surplus into measurable diversion
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)] mx-auto max-w-[60ch]">
-            Coordinating short-distance pickups prevents edible meals from generating landfill methane.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 space-y-4">
-            <div className="fb-card p-5 space-y-2">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)]">
-                  <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <h3 className="font-display text-lg font-semibold text-[var(--text)]">
-                  Preventing spoilage
-                </h3>
-              </div>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-                Institutional kitchens prepare buffer portions that spoil when handoff depends on manual calls or ad-hoc chat groups.
-              </p>
-            </div>
-
-            <div className="fb-card p-5 space-y-2">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)]">
-                  <Compass className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <h3 className="font-display text-lg font-semibold text-[var(--text)]">
-                  Hyperlocal routes
-                </h3>
-              </div>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-                Short 1 to 3 km routes let student volunteers transport warm, sealed containers on foot or by bicycle without vehicle emissions.
-              </p>
-            </div>
-
-            <div className="fb-card p-5 space-y-2">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)]">
-                  <Leaf className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <h3 className="font-display text-lg font-semibold text-[var(--text)]">
-                  Carbon accounting
-                </h3>
-              </div>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-                Every rescued kilogram is tracked using UN FAO lifecycle estimates of 0.40 kg per meal and 2.50 kg CO2e avoided per kilogram diverted.
-              </p>
-            </div>
-          </div>
-
-          <div id="impact" className="lg:col-span-7">
+      {/* e. IMPACT CALCULATOR */}
+      <section id="impact" className="bg-[var(--highlight-tint)] border-b border-[var(--border)] py-16 md:py-24">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+          <RevealSection>
             <LandingImpactCalculator />
+          </RevealSection>
+        </div>
+      </section>
+
+      {/* f. TRUST & GOVERNANCE */}
+      <section id="trust" className="bg-[var(--background)] border-b border-[var(--border)] py-16 md:py-24">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <RevealSection className="space-y-2 max-w-[60ch]">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
+              Accountable food handoffs
+            </h2>
+            <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+              Safety windows, verified handoffs, and field weigh-ins keep the ledger trustworthy.
+            </p>
+          </RevealSection>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                icon: Clock,
+                title: "Safe-until enforcement",
+                desc: "Donors set holding windows at post time; overdue batches expire automatically before dispatch.",
+              },
+              {
+                icon: ShieldCheck,
+                title: "Verified handoffs",
+                desc: "Each pickup requires courier milestone updates and final shelter confirmation.",
+              },
+              {
+                icon: CheckCircle2,
+                title: "Public audit ledger",
+                desc: "Completed deliveries and canteen weigh-in audits are published on the impact ledger.",
+                linkTo: "/impact",
+                linkLabel: "Inspect impact ledger",
+              },
+            ].map((item, idx) => (
+              <RevealSection key={item.title} delayMs={idx * 70}>
+                <div className="fb-card p-6 h-full space-y-3 bg-[var(--surface)]">
+                  <div className="w-10 h-10 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] flex items-center justify-center">
+                    <item.icon className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <h3 className="font-display text-lg font-semibold text-[var(--text)]">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {item.desc}
+                  </p>
+                  {item.linkTo && (
+                    <Link
+                      to={item.linkTo}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--link-and-focus)] hover:underline pt-1"
+                    >
+                      <span>{item.linkLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
+              </RevealSection>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* SECTION 7: TRUST & AUDITABILITY */}
-      <section id="trust" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="text-center max-w-[60ch] mx-auto space-y-2">
-          <span className="inline-flex px-3 py-1 rounded-[8px] text-xs font-semibold text-[var(--text-on-secondary)] bg-[var(--secondary-soft)] border border-[var(--border)]">
-            Governance and safety
-          </span>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
-            Built for accountable food handoffs
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)] mx-auto max-w-[60ch]">
-            Donor timestamps, role-gated transitions, and physical canteen weigh-in audits keep every rescue verifiable.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="fb-card p-6 space-y-3">
-            <div className="w-10 h-10 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] flex items-center justify-center">
-              <Clock className="w-5 h-5" aria-hidden="true" />
+      {/* g. LIGHT YOUR LANTERN TEASER */}
+      <section className="bg-[var(--surface)] border-b border-[var(--border)] py-16 md:py-24">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+          <RevealSection className="fb-card p-6 sm:p-8 bg-[var(--background)] flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-3 max-w-[60ch]">
+              <div className="flex flex-wrap items-center gap-2">
+                {LANTERN_TEASER_VARS.map((l) => (
+                  <MiniLantern key={l.name} cssVar={l.cssVar} />
+                ))}
+              </div>
+              <h2 className="font-display text-2xl font-bold text-[var(--text)]">
+                Light your lantern
+              </h2>
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                Verified donors, volunteer couriers, and shelters can claim a downloadable recognition certificate and badge.
+              </p>
             </div>
-            <h3 className="font-display text-lg font-semibold text-[var(--text)]">
-              Safe-until enforcement
-            </h3>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-              Donors define exact expiry windows at listing time. Overdue batches expire automatically on both client timers and backend sweeps.
-            </p>
-          </div>
-
-          <div className="fb-card p-6 space-y-3">
-            <div className="w-10 h-10 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] flex items-center justify-center">
-              <Building2 className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <h3 className="font-display text-lg font-semibold text-[var(--text)]">
-              Verified shelter handoffs
-            </h3>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-              Registered shelter partners verify drop-off addresses and confirm physical receipt before deliveries count toward public totals.
-            </p>
-          </div>
-
-          <div className="fb-card p-6 space-y-3">
-            <div className="w-10 h-10 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] flex items-center justify-center">
-              <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <h3 className="font-display text-lg font-semibold text-[var(--text)]">
-              Public audit ledger
-            </h3>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[70ch]">
-              Review monthly diversion summaries and physical dining-hall weigh-in audits on the public impact page.
-            </p>
-            <Link to="/impact" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--link-and-focus)] hover:underline pt-1">
-              <span>Inspect impact ledger</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
-          </div>
+            <Button to="/recognition" variant="primary" size="md" className="shrink-0">
+              <Flame className="w-4 h-4" aria-hidden="true" />
+              <span>Claim recognition</span>
+            </Button>
+          </RevealSection>
         </div>
       </section>
 
-      {/* SECTION 8: FAQ */}
-      <section id="faq" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        <div className="text-center max-w-[60ch] mx-auto space-y-2">
-          <span className="inline-flex px-3 py-1 rounded-[8px] text-xs font-semibold text-[var(--text-on-secondary)] bg-[var(--secondary-soft)] border border-[var(--border)]">
-            Questions
-          </span>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
-            Frequently asked questions
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)] mx-auto max-w-[60ch]">
-            Policies covering food safety, volunteer delivery distances, and shelter onboarding.
-          </p>
-        </div>
-
-        <LandingFaqAccordion />
-      </section>
-
-      {/* SECTION 9: CALM CALL TO ACTION */}
-      <section id="get-involved" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="fb-card p-8 sm:p-12 text-center space-y-6 bg-[var(--surface)]">
-          <div className="max-w-[58ch] mx-auto space-y-3">
+      {/* h. CLOSING CTA BAND */}
+      <section className="bg-[var(--highlight-tint)] py-16 md:py-24">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+          <RevealSection className="text-center max-w-[58ch] mx-auto space-y-5">
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
               Ready to coordinate local food rescue?
             </h2>
-            <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed mx-auto max-w-[58ch]">
-              Post an upcoming dining surplus batch, claim a short-distance volunteer pickup, or register a community shelter hub.
+            <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+              Post a surplus kitchen batch or check open courier pickups nearby.
             </p>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <Button to="/donate" variant="primary" size="lg">
-              <span>Post surplus food</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="lg"
-              onClick={() => openAuthModal({ role: "volunteer", tab: "quick" })}
-            >
-              <Truck className="w-4 h-4" aria-hidden="true" />
-              <span>Sign in as volunteer</span>
-            </Button>
-          </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <Button to="/donate" variant="primary" size="lg">
+                <span>Donate surplus food</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Button>
+              <Button to="/courier" variant="secondary" size="lg">
+                <Truck className="w-4 h-4" aria-hidden="true" />
+                <span>View volunteer board</span>
+              </Button>
+            </div>
+          </RevealSection>
         </div>
       </section>
     </div>

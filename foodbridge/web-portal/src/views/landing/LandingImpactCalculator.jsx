@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { Card } from "../../components/ui/Card";
 import { calculateWasteKg, calculateCo2eKg, IMPACT_FOOTNOTE } from "../../constants/impact";
 
 export function LandingImpactCalculator() {
@@ -10,13 +9,13 @@ export function LandingImpactCalculator() {
   const monthlyCo2eKg = calculateCo2eKg(monthlyMeals);
 
   return (
-    <Card className="p-6 sm:p-8 bg-[var(--surface)] border border-[var(--border)] space-y-6">
-      <div className="text-center max-w-[54ch] mx-auto space-y-1.5">
-        <h3 className="font-display text-xl font-semibold text-[var(--text)]">
+    <div className="p-6 sm:p-8 rounded-[12px] bg-[var(--surface)] border border-[var(--border)] space-y-6">
+      <div className="max-w-[58ch] mx-auto text-center space-y-1.5">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
           Monthly diversion estimator
-        </h3>
-        <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-          Adjust daily recoverable portions to estimate 30-day meal rescue, landfill diversion, and CO2e avoided.
+        </h2>
+        <p className="text-sm text-[var(--text-secondary)]">
+          Adjust daily recoverable portions to estimate 30-day meal rescue, landfill diversion, and carbon offset.
         </p>
       </div>
 
@@ -84,6 +83,6 @@ export function LandingImpactCalculator() {
       <p className="text-xs text-center text-[var(--text-secondary)] leading-relaxed mx-auto max-w-[64ch]">
         {IMPACT_FOOTNOTE}
       </p>
-    </Card>
+    </div>
   );
 }
