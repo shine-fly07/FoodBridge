@@ -251,6 +251,8 @@ describe("FoodBridge Hardened API Test Suite", () => {
       },
     ];
 
+    const auditKey = process.env.AUDIT_API_KEY || "foodbridge-secret-key-2026";
+
     // Unauthorized without key
     const noKey = await request(app).post("/api/audits/bulk").send({ rows: sampleRows });
     assert.equal(noKey.status, 401);
@@ -258,7 +260,7 @@ describe("FoodBridge Hardened API Test Suite", () => {
     // Initial bulk insert with valid key
     const firstSync = await request(app)
       .post("/api/audits/bulk")
-      .set("x-api-key", "foodbridge-secret-key-2026")
+      .set("x-api-key", auditKey)
       .send({ rows: sampleRows });
     assert.equal(firstSync.status, 200);
     assert.equal(firstSync.body.inserted, 2);
@@ -266,7 +268,7 @@ describe("FoodBridge Hardened API Test Suite", () => {
     // Resyncing identical rows gracefully skips duplicates (ON CONFLICT DO NOTHING)
     const secondSync = await request(app)
       .post("/api/audits/bulk")
-      .set("x-api-key", "foodbridge-secret-key-2026")
+      .set("x-api-key", auditKey)
       .send({ rows: sampleRows });
     assert.equal(secondSync.status, 200);
     assert.equal(secondSync.body.inserted, 0, "Duplicate rows should be skipped");
