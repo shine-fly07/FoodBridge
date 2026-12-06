@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 @import "./styles/tokens.css";
 
 @theme {
@@ -32,7 +33,6 @@
   --shadow-warm-lg: 0 12px 36px rgba(31, 51, 38, 0.12);
 }
 
-/* Global resets & typography */
 html {
   scroll-behavior: smooth;
   font-family: var(--font-body);
@@ -47,6 +47,7 @@ body {
   padding: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.22s ease, color 0.22s ease;
 }
 
 h1, h2, h3, .font-display {
@@ -57,7 +58,6 @@ h4, h5, h6, .font-heading {
   font-family: var(--font-heading);
 }
 
-/* Accessible focus ring */
 :focus-visible {
   outline: 2px solid var(--color-leaf-green);
   outline-offset: 2px;
@@ -82,6 +82,95 @@ h4, h5, h6, .font-heading {
   background: var(--color-leaf-green-light);
 }
 
+/* 3D Tactile Card & Button System */
+.fb-card-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.26s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.26s ease;
+  position: relative;
+  box-shadow: 0 12px 26px rgba(27, 55, 37, 0.10), 0 2px 5px rgba(27, 55, 37, 0.06);
+}
+
+.fb-card-3d--interactive:hover {
+  z-index: 2;
+  transform: translateY(-4px) perspective(1200px) rotateX(1deg) rotateY(-0.7deg);
+  box-shadow: 0 24px 44px rgba(27, 55, 37, 0.17), 0 5px 12px rgba(27, 55, 37, 0.08);
+}
+
+.fb-button-3d {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  transform: translateZ(0);
+  box-shadow: 0 4px 0 rgba(26, 54, 35, 0.18), 0 8px 18px rgba(25, 45, 31, 0.12);
+}
+
+.fb-button-3d:hover:not(:disabled) {
+  filter: saturate(1.05);
+  transform: translateY(-2px) perspective(500px) rotateX(2deg);
+  box-shadow: 0 6px 0 rgba(26, 54, 35, 0.16), 0 13px 22px rgba(25, 45, 31, 0.17);
+}
+
+.fb-button-3d:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(26, 54, 35, 0.2), 0 3px 8px rgba(25, 45, 31, 0.12);
+}
+
+/* Dark-mode surface overrides */
+[data-theme="dark"] .bg-white,
+[data-theme="dark"] .bg-emerald-50,
+[data-theme="dark"] .bg-amber-50,
+[data-theme="dark"] .bg-amber-100,
+[data-theme="dark"] .bg-purple-100 {
+  background-color: var(--color-bg-elevated) !important;
+  color: var(--color-forest-text) !important;
+}
+
+[data-theme="dark"] .text-amber-800,
+[data-theme="dark"] .text-emerald-700,
+[data-theme="dark"] .text-emerald-800,
+[data-theme="dark"] .text-\[\#78350F\] {
+  color: var(--color-forest-text) !important;
+}
+
+[data-theme="dark"] .fb-card-3d {
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* Pickup window pill */
+.pickup-window {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: var(--font-heading);
+  background-color: var(--color-tomato-alpha);
+  color: var(--color-tomato-dark);
+  border: 1px solid rgba(232, 100, 60, 0.3);
+}
+
+[data-theme="dark"] .pickup-window {
+  color: #FCA5A5;
+}
+
+/* Light Your Lantern surfaces */
+.light-lantern-card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.light-lantern-card.is-selected {
+  background: #FFF9EE;
+  border-color: var(--color-mustard-dark);
+  box-shadow: 0 10px 24px rgba(212, 150, 36, 0.15);
+}
+
+[data-theme="dark"] .light-lantern-card.is-selected,
+[data-theme="dark"] .light-lantern-congrats {
+  background: #23382C;
+}
+
 /* Doodle stroke draw-in animation */
 .doodle-stroke {
   stroke-dasharray: 400;
@@ -95,62 +184,6 @@ h4, h5, h6, .font-heading {
   }
 }
 
-/* Floating & Ambient Motion Keyframes (Reference Look & Feel) */
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-12px) rotate(2.5deg);
-  }
-}
-
-@keyframes floatReverse {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(10px) rotate(-2deg);
-  }
-}
-
-@keyframes floatSubtle {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-5px);
-  }
-}
-
-@keyframes glowPulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.35;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 0.55;
-  }
-}
-
-.animate-float-slow {
-  animation: floatSlow 5.5s ease-in-out infinite;
-}
-
-.animate-float-reverse {
-  animation: floatReverse 6.5s ease-in-out infinite;
-}
-
-.animate-float-subtle {
-  animation: floatSubtle 4s ease-in-out infinite;
-}
-
-.animate-glow-pulse {
-  animation: glowPulse 8s ease-in-out infinite;
-}
-
-/* Page entrance transition */
 @keyframes pageFadeIn {
   from {
     opacity: 0.85;
@@ -164,46 +197,13 @@ h4, h5, h6, .font-heading {
   animation: pageFadeIn 0.2s ease-out forwards;
 }
 
-/* Scroll-triggered reveal system */
-.reveal-on-scroll {
-  opacity: 0;
-  transition: opacity 0.45s ease-out;
-  will-change: opacity;
-}
-
-.reveal-on-scroll.is-revealed {
-  opacity: 1;
-}
-
-.stagger-1 { transition-delay: 0.08s; }
-.stagger-2 { transition-delay: 0.16s; }
-.stagger-3 { transition-delay: 0.24s; }
-.stagger-4 { transition-delay: 0.32s; }
-.stagger-5 { transition-delay: 0.40s; }
-
-/* Word-by-word scroll highlighting */
-.word-highlight-word {
-  display: inline-block;
-  transition: color 0.35s ease, opacity 0.35s ease;
-  will-change: color, opacity;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .doodle-stroke {
     stroke-dasharray: none !important;
     stroke-dashoffset: 0 !important;
     animation: none !important;
   }
-  .animate-float-slow,
-  .animate-float-reverse,
-  .animate-float-subtle,
-  .animate-glow-pulse,
   .page-enter {
     animation: none !important;
-  }
-  .reveal-on-scroll {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
   }
 }

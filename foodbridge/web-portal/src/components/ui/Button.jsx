@@ -15,7 +15,7 @@ export function Button({
   ...props
 }) {
   const baseStyles =
-    "inline-flex items-center justify-center font-medium font-['Quicksand'] tracking-wide transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none rounded-[var(--radius-md)] focus-visible:ring-2 focus-visible:ring-offset-2 min-h-[44px]";
+    "fb-button-3d inline-flex items-center justify-center font-medium font-['Quicksand'] tracking-wide transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none rounded-[var(--radius-md)] focus-visible:ring-2 focus-visible:ring-offset-2 min-h-[44px]";
 
   const sizeStyles = {
     sm: "px-3 py-1.5 text-xs font-semibold gap-1.5 min-h-[38px]",
@@ -33,7 +33,9 @@ export function Button({
     danger:
       "bg-[var(--color-tomato-orange)] hover:bg-[var(--color-tomato-light)] text-white shadow-[var(--shadow-warm-sm)] active:scale-[0.98] focus-visible:ring-[var(--color-tomato-orange)]",
     mango:
-      "bg-[var(--color-mustard)] hover:bg-[var(--color-mustard-dark)] text-[var(--color-forest-text)] font-bold shadow-[var(--shadow-warm-sm)] active:scale-[0.98] focus-visible:ring-[var(--color-mustard)]",
+      "bg-[var(--color-mustard)] hover:bg-[var(--color-mustard-dark)] text-[#1F3326] font-bold shadow-[var(--shadow-warm-sm)] active:scale-[0.98] focus-visible:ring-[var(--color-mustard)]",
+    outline:
+      "bg-transparent hover:bg-[var(--color-bg-subtle)] text-[var(--color-forest-text)] border border-[var(--color-border)] active:scale-[0.98] focus-visible:ring-[var(--color-leaf-green)]",
   };
 
   const combinedClasses = `${baseStyles} ${sizeStyles[size] || sizeStyles.md} ${variantStyles[variant] || variantStyles.primary} ${className}`;

@@ -9,12 +9,12 @@ export function Badge({ children, variant = "neutral", size = "sm", className = 
 
   const variantStyles = {
     neutral: "bg-[var(--color-bg-subtle)] text-[var(--color-forest-text)] border border-[var(--color-border)]",
-    leaf: "bg-[var(--color-leaf-green-alpha)] text-[#155724] border border-[#2E7D4F]/30 font-bold",
-    success: "bg-emerald-50 text-[#065F46] border border-emerald-300 font-bold",
+    leaf: "bg-[var(--color-leaf-green-alpha)] text-[var(--color-leaf-green)] border border-[var(--color-leaf-green)]/30 font-bold",
+    success: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-bold",
     mango: "bg-[var(--color-mustard-alpha)] text-[#78350F] border border-[var(--color-mustard)]/40 font-bold",
-    warning: "bg-amber-50 text-[#78350F] border border-amber-300 font-bold",
+    warning: "bg-amber-500/15 text-amber-800 border border-amber-500/30 font-bold",
     danger: "bg-[var(--color-tomato-alpha)] text-[var(--color-tomato-dark)] border border-[var(--color-tomato-orange)]/40 font-bold",
-    info: "bg-blue-50 text-blue-900 border border-blue-200 font-semibold",
+    info: "bg-blue-500/15 text-blue-800 border border-blue-500/30 font-semibold",
   };
 
   return (
