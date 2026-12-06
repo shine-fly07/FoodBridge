@@ -24,11 +24,11 @@ function ScrollHandler() {
     const titles = {
       "/": "FoodBridge — Surplus Food Rescue Platform",
       "/donate": "Donate Surplus Food — FoodBridge",
-      "/courier": "Delivery Partner Dispatch Board — FoodBridge",
+      "/courier": "Courier Dispatch Board — FoodBridge",
       "/ngo": "NGO Shelter Hub — FoodBridge",
       "/impact": "Quantified Impact & Audits — FoodBridge",
     };
-    document.title = titles[location.pathname] || "FoodBridge";
+    document.title = titles[location.pathname] || "Page Not Found — FoodBridge";
 
     if (location.hash) {
       const el = document.querySelector(location.hash);
@@ -50,6 +50,7 @@ function MainAppContent() {
   const { currentUser, isAuthenticated, activeRole, setActiveRole, authModalOpen, authModalOptions, openAuthModal, closeAuthModal, logout } = useAuth();
   const {
     listings,
+    loading: listingsLoading,
     refresh,
     addListing,
     acceptNgo,
@@ -81,7 +82,7 @@ function MainAppContent() {
   const executeProtectedAction = async (requiredRole, actionFn) => {
     if (!isAuthenticated || !currentUser || (requiredRole && currentUser.role !== requiredRole)) {
       const roleLabel = requiredRole === "volunteer" ? "Volunteer" : requiredRole === "ngo" ? "NGO" : "Donor";
-      toast.info(`Please sign in as a ${roleLabel} to continue.`);
+      toast.info(`Sign in with a ${roleLabel} account to continue.`);
       return new Promise((resolve, reject) => {
         openAuthModal({
           role: requiredRole || activeRole || "donor",
@@ -123,7 +124,7 @@ function MainAppContent() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-[var(--color-bg-cream)] text-[var(--color-forest-text)]">
+    <div className="flex flex-col min-h-screen bg-[var(--background)] text-[var(--text)]">
       <ScrollHandler />
 
       <Navbar
@@ -140,7 +141,7 @@ function MainAppContent() {
 
       <main id="main-content" className="flex-1 pb-12">
         <div key={location.pathname} className="page-enter">
-          <React.Suspense fallback={<Loader text="Loading FoodBridge view..." className="py-20" />}>
+          <React.Suspense fallback={<Loader text="Loading view..." className="py-16" />}>
             <Routes>
               <Route
                 path="/"
@@ -150,6 +151,7 @@ function MainAppContent() {
                     activeListingsCount={availableListings.length}
                     listings={listings}
                     availableListings={availableListings}
+                    loading={listingsLoading}
                     onAction={handleAction}
                   />
                 }
@@ -159,6 +161,7 @@ function MainAppContent() {
                 element={
                   <DonateView
                     listings={listings}
+                    loading={listingsLoading}
                     onPostListing={handlePostListing}
                     onAction={handleAction}
                   />
@@ -169,6 +172,7 @@ function MainAppContent() {
                 element={
                   <CourierView
                     listings={listings}
+                    loading={listingsLoading}
                     onAction={handleAction}
                   />
                 }
@@ -178,26 +182,17 @@ function MainAppContent() {
                 element={
                   <NgoView
                     listings={listings}
+                    loading={listingsLoading}
                     onAction={handleAction}
                   />
                 }
               />
               <Route path="/impact" element={<ImpactView />} />
 
-              {/* Redirects matching live site */}
+              {/* Redirect legacy routes to Light Your Lantern */}
               <Route path="/portal" element={<Navigate to="/#light-your-lantern" replace />} />
               <Route path="/portal/:role" element={<Navigate to="/#light-your-lantern" replace />} />
               <Route path="/game" element={<Navigate to="/#light-your-lantern" replace />} />
-              <Route path="/login" element={<Navigate to="/#light-your-lantern" replace />} />
-              <Route path="/signup" element={<Navigate to="/#light-your-lantern" replace />} />
-              <Route path="/lantern-preview" element={<Navigate to="/#light-your-lantern" replace />} />
-              <Route path="/portal.html" element={<Navigate to="/#light-your-lantern" replace />} />
-              <Route path="/app.html" element={<Navigate to="/#light-your-lantern" replace />} />
-              <Route path="/courier.html" element={<Navigate to="/courier" replace />} />
-              <Route path="/donate.html" element={<Navigate to="/donate" replace />} />
-              <Route path="/ngo-hub.html" element={<Navigate to="/ngo" replace />} />
-              <Route path="/landing.html" element={<Navigate to="/" replace />} />
-              <Route path="/index.html" element={<Navigate to="/" replace />} />
 
               <Route path="*" element={<NotFoundView />} />
             </Routes>
@@ -214,15 +209,16 @@ function MainAppContent() {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <ThemeProvider>
+    <ThemeProvider>
+      <ToastProvider>
         <AuthProvider>
-          <ToastProvider>
+          <BrowserRouter>
             <MainAppContent />
-          </ToastProvider>
+          </BrowserRouter>
         </AuthProvider>
-      </ThemeProvider>
-    </BrowserRouter>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }
+
 export default App;

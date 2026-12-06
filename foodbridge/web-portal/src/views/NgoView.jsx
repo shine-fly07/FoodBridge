@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Building2, CheckCircle2, PackageCheck, Utensils, MapPin, Crosshair, X } from "lucide-react";
+import { Building2, CheckCircle2, PackageCheck, Utensils, MapPin, Crosshair, X, AlertCircle } from "lucide-react";
 import { ListingCard } from "../components/ListingCard";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Button } from "../components/ui/Button";
@@ -11,12 +11,13 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../components/ui/Toast";
 import { notifyVolunteersForListing, reverseGeocodeCoords } from "../services/api";
 
-export function NgoView({ listings, onAction }) {
+export function NgoView({ listings, loading = false, onAction }) {
   const { currentUser, isAuthenticated, activeRole, setActiveRole, openAuthModal } = useAuth();
   const toast = useToast();
-  const [tab, setTab] = useState("available"); // "available" | "incoming" | "distributed"
+  const [tab, setTab] = useState("available");
   const [acceptingListing, setAcceptingListing] = useState(null);
   const [dropoffAddress, setDropoffAddress] = useState("");
+  const [dropoffError, setDropoffError] = useState("");
   const [dropoffLatitude, setDropoffLatitude] = useState("");
   const [dropoffLongitude, setDropoffLongitude] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -36,8 +37,9 @@ export function NgoView({ listings, onAction }) {
   const totalDeliveredMeals = deliveredBatches.reduce((sum, l) => sum + (Number(l.meals) || 0), 0);
 
   const startNgoAccept = (listing) => {
+    setDropoffError("");
     if (!isAuthenticated || currentUser?.role !== "ngo") {
-      toast.info("Please sign in as an NGO to accept this order and set your drop-off location.");
+      toast.info("Sign in with an NGO account to accept this order and assign drop-off.");
       openAuthModal({
         role: "ngo",
         tab: "quick",
@@ -56,29 +58,31 @@ export function NgoView({ listings, onAction }) {
 
   const handleUseCurrentDropoff = () => {
     if (!navigator.geolocation) {
-      toast.error("Browser location not supported.");
+      toast.error("Location services are unavailable in this browser. Pin your drop-off location on the map instead.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setDropoffLatitude(coords.latitude.toFixed(6));
         setDropoffLongitude(coords.longitude.toFixed(6));
+        setDropoffError("");
         reverseGeocodeCoords(coords.latitude, coords.longitude).then((addr) => {
           setDropoffAddress(addr);
-          toast.success("Shelter drop-off location pinned.");
+          toast.success("Shelter drop-off coordinates updated.");
         });
       },
-      (err) => toast.error(err.message || "Could not read location.")
+      (err) => toast.error(err.message || "Could not access device location. Use 'Pin on map' instead.")
     );
   };
 
   const handleConfirmAccept = async (e) => {
     e.preventDefault();
     if (!acceptingListing) return;
-    if (!dropoffAddress.trim()) {
-      toast.error("Please enter or pin your shelter drop-off address.");
+    if (!dropoffAddress.trim() || dropoffAddress.trim().length < 3) {
+      setDropoffError("Enter a valid shelter drop-off address before confirming.");
       return;
     }
+    setDropoffError("");
     setSubmittingAccept(true);
     try {
       await onAction(acceptingListing.id, "accept-ngo", {
@@ -97,9 +101,9 @@ export function NgoView({ listings, onAction }) {
   const handleNotifyVolunteers = async (listing) => {
     try {
       await notifyVolunteersForListing(listing.id, currentUser);
-      toast.success("Volunteers notified! Available couriers can now claim this route.");
+      toast.success("Couriers alerted. Nearby volunteers can now claim this route.");
     } catch (err) {
-      toast.error(err.message || "Could not notify volunteers.");
+      toast.error(err.message || "Could not send volunteer alert. Try refreshing listings.");
     }
   };
 
@@ -115,130 +119,135 @@ export function NgoView({ listings, onAction }) {
       : distributedBatches;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--color-border)]">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold font-['Quicksand'] bg-purple-100 text-purple-800">
-              Community Shelter &bull; NGO Hub
-            </span>
-          </div>
-          <h1 className="font-['Fraunces'] text-2xl sm:text-3xl font-extrabold text-[var(--color-forest-text)]">
-            Food Distribution &amp; Receipt Ledger
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--border)]">
+        <div className="space-y-1.5">
+          <span className="inline-flex px-2.5 py-0.5 rounded-[8px] text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] border border-[var(--border)]">
+            Community shelter hub
+          </span>
+          <h1 className="font-display text-3xl sm:text-[36px] font-bold text-[var(--text)] leading-tight">
+            Shelter distribution ledger
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--color-text-muted)] mt-1">
-            Accept available orders to set your drop-off location, then either claim as a Volunteer or notify all Volunteers.
+          <p className="text-sm text-[var(--text-secondary)] max-w-[70ch]">
+            Accept available batches, set shelter drop-off locations, alert volunteer couriers, and confirm final receipt.
           </p>
         </div>
 
         {!isNgo && (
           <Button
             size="sm"
-            variant="mango"
+            variant="secondary"
             onClick={() => setActiveRole("ngo")}
-            className="self-start sm:self-auto font-bold"
+            className="self-start sm:self-auto"
           >
-            Switch to NGO Mode
+            Switch to shelter view
           </Button>
         )}
       </div>
 
-      {/* Shelter Metrics Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 bg-[var(--color-bg-surface)] border-[var(--color-border)]">
-          <div className="flex items-center justify-between text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-1">
-            <span>Available to Accept</span>
-            <MapPin className="w-4 h-4 text-[var(--color-tomato-orange)]" />
+        <Card className="p-4 bg-[var(--surface)] border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] mb-1">
+            <span>Available to accept</span>
+            <MapPin className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
           </div>
-          <div className="font-['Fraunces'] text-3xl font-bold text-[var(--color-tomato-orange)]">
+          <div className="font-display text-3xl font-bold text-[var(--text)]">
             {availableDonations.length}
           </div>
-          <p className="text-xs text-[var(--color-text-muted)] mt-1">
-            Donations ready for NGO drop-off assignment
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            Open batches awaiting shelter assignment
           </p>
         </Card>
 
-        <Card className="p-4 bg-[var(--color-bg-surface)] border-[var(--color-border)]">
-          <div className="flex items-center justify-between text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-1">
-            <span>Incoming for Delivery</span>
-            <PackageCheck className="w-4 h-4 text-purple-600" />
+        <Card className="p-4 bg-[var(--surface)] border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] mb-1">
+            <span>Incoming deliveries</span>
+            <PackageCheck className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
           </div>
-          <div className="font-['Fraunces'] text-3xl font-bold text-purple-700">
+          <div className="font-display text-3xl font-bold text-[var(--text)]">
             {incomingBatches.length}
           </div>
-          <p className="text-xs text-[var(--color-text-muted)] mt-1">
-            Couriers currently en route to your kitchen dock
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            Batches assigned or in transit
           </p>
         </Card>
 
-        <Card className="p-4 bg-[var(--color-bg-surface)] border-[var(--color-border)]">
-          <div className="flex items-center justify-between text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-1">
-            <span>Total Meals Delivered</span>
-            <Utensils className="w-4 h-4 text-[var(--color-leaf-green)]" />
+        <Card className="p-4 bg-[var(--surface)] border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] mb-1">
+            <span>Confirmed servings</span>
+            <Utensils className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
           </div>
-          <div className="font-['Fraunces'] text-3xl font-bold text-[var(--color-leaf-green)]">
+          <div className="inline-flex px-2.5 py-0.5 rounded-[8px] bg-[var(--accent)] text-[var(--accent-text)] font-display text-2xl font-bold">
             {totalDeliveredMeals.toLocaleString()}
           </div>
-          <p className="text-xs text-[var(--color-text-muted)] mt-1">
-            Verified portions delivered ({deliveredBatches.length} orders)
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            Across {deliveredBatches.length} completed deliveries
           </p>
         </Card>
       </div>
 
-      {/* Tabs */}
-      <div className="inline-flex flex-wrap p-1 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)] border border-[var(--color-border)] text-xs font-bold font-['Quicksand']">
+      <div className="inline-flex flex-wrap p-1 rounded-[8px] bg-[var(--secondary-soft)] border border-[var(--border)] text-xs font-semibold">
         <button
           type="button"
           onClick={() => setTab("available")}
-          className={`px-4 py-2 rounded-[var(--radius-sm)] transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-[6px] transition-colors cursor-pointer ${
             tab === "available"
-              ? "bg-[var(--color-leaf-green)] text-white shadow-xs"
-              : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+              ? "bg-[var(--primary-button)] text-[var(--text-on-primary)]"
+              : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
           }`}
         >
-          Available Donations ({availableDonations.length})
+          Available ({availableDonations.length})
         </button>
         <button
           type="button"
           onClick={() => setTab("incoming")}
-          className={`px-4 py-2 rounded-[var(--radius-sm)] transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-[6px] transition-colors cursor-pointer ${
             tab === "incoming"
-              ? "bg-[var(--color-leaf-green)] text-white shadow-xs"
-              : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+              ? "bg-[var(--primary-button)] text-[var(--text-on-primary)]"
+              : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
           }`}
         >
-          Incoming Deliveries ({incomingBatches.length})
+          Incoming ({incomingBatches.length})
         </button>
         <button
           type="button"
           onClick={() => setTab("distributed")}
-          className={`px-4 py-2 rounded-[var(--radius-sm)] transition-all cursor-pointer ${
+          className={`px-4 py-2 rounded-[6px] transition-colors cursor-pointer ${
             tab === "distributed"
-              ? "bg-[var(--color-leaf-green)] text-white shadow-xs"
-              : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+              ? "bg-[var(--primary-button)] text-[var(--text-on-primary)]"
+              : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
           }`}
         >
-          Verified History ({distributedBatches.length})
+          Verified history ({distributedBatches.length})
         </button>
       </div>
 
-      {/* Content */}
-      {displayed.length === 0 ? (
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="fb-card p-6 space-y-3 animate-pulse">
+              <div className="h-5 w-3/4 bg-[var(--secondary-soft)] rounded-[8px]" />
+              <div className="h-4 w-24 bg-[var(--secondary-soft)] rounded-[8px]" />
+              <div className="h-3 w-full bg-[var(--secondary-soft)] rounded-[8px]" />
+            </div>
+          ))}
+        </div>
+      ) : displayed.length === 0 ? (
         <EmptyState
           icon={tab === "distributed" ? CheckCircle2 : Building2}
           title={
             tab === "available"
-              ? "No open donations waiting for NGO acceptance"
+              ? "No open batches waiting for acceptance"
               : tab === "incoming"
-              ? "No incoming food batches awaiting confirmation"
-              : "No completed distributions yet"
+              ? "No incoming deliveries in progress"
+              : "No verified distributions archived yet"
           }
           message={
             tab === "available"
-              ? "When donors publish surplus food with a pickup location, it will appear here so you can accept it and set your drop-off location."
+              ? "When dining partners publish surplus food, batches appear here for drop-off assignment."
               : tab === "incoming"
-              ? "Accepted batches and couriers en route to your kitchen will appear here."
-              : "When you confirm received food batches, they will be archived here in your permanent verified audit record."
+              ? "Accepted batches and en-route courier deliveries appear here until confirmed."
+              : "Confirmed receipts are stored here as part of your shelter audit history."
           }
         />
       ) : (
@@ -259,58 +268,73 @@ export function NgoView({ listings, onAction }) {
         </div>
       )}
 
-      {/* NGO Drop-off Assignment Modal */}
       {acceptingListing && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+          aria-labelledby="ngo-accept-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay)] backdrop-blur-xs"
         >
-          <div className="w-full max-w-md rounded-[var(--radius-xl)] bg-[var(--color-bg-surface)] border border-[var(--color-border)] shadow-[var(--shadow-warm-lg)] overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--color-border)] bg-[var(--color-bg-subtle)]">
-              <h3 className="font-['Fraunces'] text-lg font-bold text-[var(--color-forest-text)]">
-                Set Shelter Drop-off Location
+          <div className="w-full max-w-md rounded-[12px] bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-subtle)] overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--background)]">
+              <h3 id="ngo-accept-title" className="font-display text-xl font-semibold text-[var(--text)]">
+                Set shelter drop-off location
               </h3>
               <button
                 type="button"
                 onClick={() => setAcceptingListing(null)}
-                className="p-1 rounded-full hover:bg-[var(--color-border)] text-[var(--color-text-muted)] cursor-pointer"
+                aria-label="Close modal"
+                className="p-1.5 rounded-[8px] hover:bg-[var(--highlight-tint)] text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleConfirmAccept} className="p-5 space-y-4">
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Accepting <strong className="text-[var(--color-forest-text)]">{acceptingListing.title}</strong> ({acceptingListing.meals} servings).
+            <form onSubmit={handleConfirmAccept} className="p-6 space-y-4" noValidate>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Accepting <strong className="text-[var(--text)]">{acceptingListing.title}</strong> ({acceptingListing.meals} servings).
               </p>
+
+              {dropoffError && (
+                <div role="alert" className="p-3 rounded-[8px] bg-[var(--status-error-bg)] border border-[var(--status-error-border)] text-xs text-[var(--status-error-text)] flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{dropoffError}</span>
+                </div>
+              )}
+
               <Input
-                label="Shelter Drop-off Address"
+                label="Shelter drop-off address"
                 placeholder="e.g. Hope Shelter Kitchen, Main Gate"
                 value={dropoffAddress}
-                onChange={(e) => setDropoffAddress(e.target.value)}
+                onChange={(e) => {
+                  setDropoffAddress(e.target.value);
+                  if (dropoffError) setDropoffError("");
+                }}
                 required
               />
+
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="secondary" onClick={handleUseCurrentDropoff}>
-                  <Crosshair className="w-3.5 h-3.5 text-[var(--color-leaf-green)]" />
-                  <span>Use My Location</span>
+                  <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Use current location</span>
                 </Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => setPickerOpen(true)}>
-                  <MapPin className="w-3.5 h-3.5 text-[var(--color-tomato-orange)]" />
-                  <span>Pin on Map</span>
+                  <MapPin className="w-3.5 h-3.5 text-[var(--link-and-focus)]" aria-hidden="true" />
+                  <span>Pin on map</span>
                 </Button>
               </div>
+
               {dropoffLatitude && dropoffLongitude && (
-                <p className="text-[11px] font-mono text-[var(--color-leaf-green)]">
+                <p className="text-xs font-mono text-[var(--link-and-focus)]">
                   Drop-off pin: {Number(dropoffLatitude).toFixed(4)}, {Number(dropoffLongitude).toFixed(4)}
                 </p>
               )}
+
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="secondary" size="sm" onClick={() => setAcceptingListing(null)}>
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" size="sm" loading={submittingAccept}>
-                  Accept &amp; Set Drop-off
+                  Accept and set drop-off
                 </Button>
               </div>
             </form>
@@ -327,8 +351,8 @@ export function NgoView({ listings, onAction }) {
           setPickerOpen(false);
           reverseGeocodeCoords(latitude, longitude).then((addr) => setDropoffAddress(addr));
         }}
-        title="Choose shelter drop-off on the map"
-        pinColor="#7B1FA2"
+        title="Choose shelter drop-off point"
+        pinVar="--accent"
       />
 
       <DeliveryMapModal

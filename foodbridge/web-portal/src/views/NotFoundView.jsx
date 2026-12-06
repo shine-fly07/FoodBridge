@@ -1,38 +1,38 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Compass, Home, Flame } from "lucide-react";
+import { Home, Truck, AlertCircle } from "lucide-react";
 import { Button } from "../components/ui/Button";
 
 export function NotFoundView() {
   return (
-    <div className="max-w-xl mx-auto px-4 py-24 text-center space-y-6">
-      <div className="w-20 h-20 rounded-full bg-[var(--color-bg-subtle)] text-[var(--color-leaf-green)] flex items-center justify-center mx-auto shadow-[var(--shadow-warm-sm)] border border-[var(--color-border)]">
-        <Compass className="w-10 h-10 animate-spin" style={{ animationDuration: "12s" }} />
+    <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-6">
+      <div className="w-16 h-16 rounded-[12px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] flex items-center justify-center mx-auto border border-[var(--border)]">
+        <AlertCircle className="w-8 h-8" aria-hidden="true" />
       </div>
 
-      <div className="space-y-2">
-        <span className="px-3 py-1 rounded-full text-xs font-bold font-['Quicksand'] bg-[var(--color-tomato-alpha)] text-[var(--color-tomato-dark)]">
-          404 Page Not Found
+      <div className="space-y-3">
+        <span className="inline-flex px-3 py-1 rounded-[8px] text-xs font-semibold bg-[var(--status-error-bg)] text-[var(--status-error-text)] border border-[var(--status-error-border)]">
+          404 • Page not found
         </span>
-        <h1 className="font-['Fraunces'] text-3xl sm:text-4xl font-extrabold text-[var(--color-forest-text)]">
-          Lost on the Food Rescue Trail?
+        <h1 className="font-display text-3xl sm:text-[38px] font-bold text-[var(--text)] leading-tight">
+          That route does not exist
         </h1>
-        <p className="text-sm text-[var(--color-text-muted)] font-['Inter'] leading-relaxed max-w-md mx-auto">
-          The page or resource you are looking for has been moved or doesn&apos;t exist. Let&apos;s get you back on the right path to saving food!
+        <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[52ch] mx-auto">
+          The page you requested may have moved or the URL may be misspelled. Return to the main dashboard or open the live courier dispatch board.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         <Link to="/">
           <Button variant="primary">
-            <Home className="w-4 h-4" />
-            <span>Return to Homepage</span>
+            <Home className="w-4 h-4" aria-hidden="true" />
+            <span>Return home</span>
           </Button>
         </Link>
-        <Link to="/#light-your-lantern">
+        <Link to="/courier">
           <Button variant="secondary">
-            <Flame className="w-4 h-4" />
-            <span>Light Your Lantern</span>
+            <Truck className="w-4 h-4" aria-hidden="true" />
+            <span>View courier board</span>
           </Button>
         </Link>
       </div>

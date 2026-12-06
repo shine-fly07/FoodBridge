@@ -6,24 +6,24 @@ export function LandingFaqAccordion() {
 
   const faqs = [
     {
-      q: "What types of food can dining facilities, eateries, and caterers donate?",
-      a: "Donors can post fresh, unserved prepared dishes (such as cooked grains, curries, and vegetable preparations), individually packed meal boxes, sandwiches, and bakery goods. All donations must be held under clean conditions with an accurate safe-until time estimate specified at posting.",
+      q: "What types of food can dining facilities and restaurants post?",
+      a: "Donors can list fresh, unserved prepared dishes (cooked grains, curries, vegetable preparations), sealed meal boxes, sandwiches, and bakery items held under hygienic temperature conditions with an accurate safe-until window.",
     },
     {
-      q: "Who delivers the food, and what distance do couriers travel?",
-      a: "Deliveries are made by registered student and local volunteer couriers primarily on foot or bicycle. Because the network connects donors directly to nearby community shelters, delivery distances are typically between 1 and 3 km.",
+      q: "Who transports the food, and how far are routes?",
+      a: "Registered student and local volunteer couriers handle pickups primarily on foot or by bicycle. Because listings match nearby community shelters, routes typically span 1 to 3 km.",
     },
     {
-      q: "How do safety windows work, and what happens if food is not claimed in time?",
-      a: "Every listing features an active countdown timer: Green (>2 hours remaining), Yellow (1 to 2 hours), and Red (<1 hour). If a batch is not claimed by a volunteer courier before its donor-specified safe-until window elapses, the listing is automatically hidden from the active board to ensure only fresh food is dispatched.",
+      q: "How do safety timers work when food is not claimed in time?",
+      a: "Every active batch displays a live countdown badge: Safe (more than 2 hours remaining), Urgent (1 to 2 hours), and Critical (under 1 hour). Batches that pass their safe-until window are automatically expired and hidden from active dispatch.",
     },
     {
-      q: "Is there any cost for registered NGOs, community kitchens, or shelters?",
-      a: "No. FoodBridge is a community-driven surplus food rescue platform. All food received by registered non-profits, shelters, and community kitchens is 100% free of charge.",
+      q: "Is there any fee for registered shelters or community kitchens?",
+      a: "No. FoodBridge charges no platform fee, and all surplus meals received by verified shelters and community kitchens are distributed free of charge.",
     },
     {
-      q: "How do volunteer couriers track their service hours and rescues?",
-      a: "When a delivery is collected and subsequently confirmed as received by the shelter hub, the rescue batch is automatically logged to the volunteer's profile and counted in public community impact summaries.",
+      q: "How are rescues verified in the public impact ledger?",
+      a: "Each completed delivery is timestamped across collection and shelter confirmation before adding meal counts and waste-diversion totals to the public impact ledger.",
     },
   ];
 
@@ -32,7 +32,7 @@ export function LandingFaqAccordion() {
   };
 
   return (
-    <div className="space-y-3 max-w-3xl mx-auto" role="region" aria-label="Frequently Asked Questions">
+    <div className="space-y-3 max-w-3xl mx-auto" role="region" aria-label="Frequently asked questions">
       {faqs.map((faq, idx) => {
         const isOpen = openIndex === idx;
         const headingId = `faq-heading-${idx}`;
@@ -41,7 +41,7 @@ export function LandingFaqAccordion() {
         return (
           <div
             key={idx}
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-surface)] overflow-hidden transition-all shadow-[var(--shadow-warm-xs)]"
+            className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-[var(--shadow-subtle)]"
           >
             <h3>
               <button
@@ -56,13 +56,14 @@ export function LandingFaqAccordion() {
                     toggle(idx);
                   }
                 }}
-                className="w-full text-left px-5 py-4 flex items-center justify-between gap-4 font-['Fraunces'] text-sm sm:text-base font-bold text-[var(--color-forest-text)] hover:text-[var(--color-leaf-green)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-leaf-green)] transition-colors"
+                className="w-full text-left px-6 py-4 flex items-center justify-between gap-4 font-display text-base sm:text-lg font-semibold text-[var(--text)] hover:bg-[var(--highlight-tint)] transition-colors cursor-pointer"
               >
                 <span>{faq.q}</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[var(--color-leaf-green)] flex-shrink-0 transition-transform duration-200 ${
+                  className={`w-4 h-4 text-[var(--link-and-focus)] shrink-0 transition-transform duration-200 ${
                     isOpen ? "rotate-180" : ""
                   }`}
+                  aria-hidden="true"
                 />
               </button>
             </h3>
@@ -72,9 +73,9 @@ export function LandingFaqAccordion() {
                 id={panelId}
                 role="region"
                 aria-labelledby={headingId}
-                className="px-5 pb-5 pt-1 text-xs sm:text-sm text-[var(--color-text-muted)] font-['Inter'] leading-relaxed border-t border-[var(--color-border)]/50"
+                className="px-6 pb-5 pt-3 text-sm text-[var(--text-secondary)] leading-relaxed border-t border-[var(--border)]"
               >
-                {faq.a}
+                <p className="max-w-[70ch]">{faq.a}</p>
               </div>
             )}
           </div>
