@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Mail, ArrowUpRight, Award, ShieldCheck, Users } from "lucide-react";
+import { Mail, ArrowUpRight, Award, ShieldCheck } from "lucide-react";
 import { Logo } from "./Logo";
 
 export function Footer() {
@@ -121,10 +121,10 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Contact & Team */}
+          {/* Contact */}
           <div className="space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
-              Contact and team
+              Contact
             </h4>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Questions regarding university dining integration, shelter onboarding, or API access:
@@ -136,17 +136,6 @@ export function Footer() {
               <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>hello@foodbridge.org</span>
             </a>
-            <div className="pt-2 space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
-                <Users className="w-3.5 h-3.5 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
-                <span>Contributors</span>
-              </div>
-              <ul className="space-y-1 text-xs text-[var(--text-secondary)]">
-                <li>mjgangothri: Backend (Express API, PostgreSQL, authentication)</li>
-                <li>Saanvi Gupta: [role to confirm]</li>
-                <li>Ishika Kalawatiya: [role to confirm]</li>
-              </ul>
-            </div>
           </div>
         </div>
 
