@@ -149,7 +149,7 @@ export async function createListing(req, res, next) {
     const mins = Number(expiresInMinutes);
     const { rows } = await pool.query(
       `INSERT INTO listings (donor_id, title, meals, pickup_address, notes, expires_at, pickup_latitude, pickup_longitude)
-       VALUES ($1, $2, $3, $4, $5, now() + ($6 || ' minutes')::interval, $7, $8)
+       VALUES ($1, $2, $3, $4, $5, now() + make_interval(mins => $6::int), $7, $8)
        RETURNING *`,
       [
         req.user.id,
@@ -157,7 +157,7 @@ export async function createListing(req, res, next) {
         meals,
         pickupAddress,
         notes || null,
-        String(mins),
+        mins,
         pickupLatitude ?? null,
         pickupLongitude ?? null,
       ]
@@ -188,6 +188,13 @@ export async function acceptNgoListing(req, res, next) {
     );
 
     if (rowCount === 0) {
+      const check = await pool.query("SELECT id, status, expires_at FROM listings WHERE id = $1", [listingId]);
+      if (!check.rows || check.rows.length === 0) {
+        throw new AppError("NOT_FOUND", 404, "Listing not found.");
+      }
+      if (new Date(check.rows[0].expires_at).getTime() <= Date.now()) {
+        throw new AppError("EXPIRED", 409, "This listing has expired and can no longer be accepted.");
+      }
       throw new AppError("CONFLICT", 409, "Donation is no longer available for NGO acceptance.");
     }
 
@@ -395,11 +402,15 @@ export async function distributeListing(req, res, next) {
   const listingId = Number(req.params.id);
 
   try {
-    const check = await pool.query("SELECT id, status FROM listings WHERE id = $1", [listingId]);
+    const check = await pool.query("SELECT id, status, ngo_id FROM listings WHERE id = $1", [listingId]);
     if (!check.rows || check.rows.length === 0) {
       throw new AppError("NOT_FOUND", 404, "Listing not found.");
     }
-    if (!["collected", "picked_up", "arrived_at_dropoff", "delivered"].includes(check.rows[0].status)) {
+    const item = check.rows[0];
+    if (item.ngo_id && item.ngo_id !== req.user.id) {
+      throw new AppError("NOT_OWNER", 403, "Only the NGO that accepted this delivery can confirm distribution.");
+    }
+    if (!["collected", "picked_up", "arrived_at_dropoff", "delivered"].includes(item.status)) {
       throw new AppError("INVALID_STATE", 409, "Food must be marked collected by courier before shelter distribution.");
     }
 
@@ -426,6 +437,13 @@ export async function notifyVolunteers(req, res, next) {
     const listingId = Number(req.body?.listingId);
     if (!Number.isInteger(listingId) || listingId < 1) {
       return next(new AppError("VALIDATION_ERROR", 400, "Valid listingId is required."));
+    }
+    const check = await pool.query("SELECT id, ngo_id FROM listings WHERE id = $1", [listingId]);
+    if (!check.rows || check.rows.length === 0) {
+      throw new AppError("NOT_FOUND", 404, "Listing not found.");
+    }
+    if (check.rows[0].ngo_id && check.rows[0].ngo_id !== req.user.id) {
+      throw new AppError("NOT_OWNER", 403, "Only the assigned NGO can alert volunteers for this listing.");
     }
     res.json({ ok: true, notified: true, listingId });
   } catch (err) {
@@ -521,7 +539,7 @@ export async function monthlyImpact(req, res, next) {
       `SELECT COALESCE(SUM(l.meals), 0)::int AS meals,
               COUNT(*)::int AS listings
        FROM listings l
-       WHERE l.status IN ('collected', 'distributed')
+       WHERE l.status IN ('collected', 'picked_up', 'out_for_delivery', 'arrived_at_dropoff', 'delivered', 'distributed')
          AND l.collected_at >= date_trunc('month', now())
          AND ($1::int IS NULL OR l.donor_id = $1)`,
       [Number.isInteger(donorId) ? donorId : null]

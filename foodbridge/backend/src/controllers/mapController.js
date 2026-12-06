@@ -7,7 +7,11 @@ const reverseQuerySchema = z.object({
 });
 
 const geocodeQuerySchema = z.object({
-  q: z.string().trim().min(2, "Search query must be at least 2 characters.").max(160),
+  q: z
+    .string()
+    .trim()
+    .min(2, "Search query must be at least 2 characters.")
+    .max(120, "Search query cannot exceed 120 characters."),
 });
 
 const NOMINATIM_USER_AGENT = "FoodBridge/0.1.0 (https://github.com/shine-fly07/FoodBridge; hello@foodbridge.org)";

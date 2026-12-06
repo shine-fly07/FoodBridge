@@ -68,6 +68,8 @@ const allowedOrigins = (process.env.CORS_ORIGIN ?? "")
   .map((s) => s.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
+const isDemoCorsAllowed = process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";
+
 app.use(
   cors({
     origin(origin, callback) {
@@ -82,7 +84,9 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "x-user-id", "x-api-key"],
+    allowedHeaders: isDemoCorsAllowed
+      ? ["Content-Type", "Authorization", "x-user-id", "x-api-key"]
+      : ["Content-Type", "Authorization", "x-api-key"],
   })
 );
 
@@ -109,6 +113,20 @@ const authLimiter = rateLimit({
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => isTestEnv,
+});
+
+const mapLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: {
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many map geocoding requests. Please slow down.",
+    },
+  },
   standardHeaders: true,
   legacyHeaders: false,
   skip: () => isTestEnv,
@@ -155,8 +173,8 @@ app.post("/api/listings/:id/cancel", authenticate, requireRole("donor"), cancelL
 app.post("/api/volunteer-alerts", authenticate, requireRole("ngo"), notifyVolunteers);
 
 // --- Map & Geocoding (Nominatim rate-limited & cached) ---
-app.get("/api/map/reverse", reverseGeocode);
-app.get("/api/map/geocode", geocodeAddress);
+app.get("/api/map/reverse", mapLimiter, reverseGeocode);
+app.get("/api/map/geocode", mapLimiter, geocodeAddress);
 
 // --- Social Service Recognition Certificates ---
 app.post("/api/certificates", authenticate, issueCertificate);
