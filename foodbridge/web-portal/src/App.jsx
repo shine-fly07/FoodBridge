@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AlertCircle, X } from "lucide-react";
 import { Navbar } from "./components/Navbar";
@@ -16,6 +16,7 @@ const DonateView = React.lazy(() => import("./views/DonateView").then((m) => ({ 
 const CourierView = React.lazy(() => import("./views/CourierView").then((m) => ({ default: m.CourierView })));
 const NgoView = React.lazy(() => import("./views/NgoView").then((m) => ({ default: m.NgoView })));
 const ImpactView = React.lazy(() => import("./views/ImpactView").then((m) => ({ default: m.ImpactView })));
+const RecognitionView = React.lazy(() => import("./views/RecognitionView").then((m) => ({ default: m.RecognitionView })));
 const NotFoundView = React.lazy(() => import("./views/NotFoundView").then((m) => ({ default: m.NotFoundView })));
 
 function ScrollHandler() {
@@ -28,6 +29,7 @@ function ScrollHandler() {
       "/courier": "Courier Dispatch Board — FoodBridge",
       "/ngo": "NGO Shelter Hub — FoodBridge",
       "/impact": "Quantified Impact & Audits — FoodBridge",
+      "/recognition": "Community Recognition — FoodBridge",
     };
     document.title = titles[location.pathname] || "Page Not Found — FoodBridge";
 
@@ -70,8 +72,15 @@ function MainAppContent() {
 
   const [apiUnreachable, setApiUnreachable] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const [heroState, setHeroState] = useState({ inView: location.pathname === "/", isNight: false });
 
-  const dataRoutes = new Set(["/", "/donate", "/courier", "/ngo", "/impact"]);
+  const handleHeroStateChange = useCallback((next) => {
+    setHeroState((prev) =>
+      prev.inView === next.inView && prev.isNight === next.isNight ? prev : next
+    );
+  }, []);
+
+  const dataRoutes = new Set(["/", "/donate", "/courier", "/ngo", "/impact", "/recognition"]);
   const needsData = dataRoutes.has(location.pathname);
 
   useEffect(() => {
@@ -139,10 +148,12 @@ function MainAppContent() {
         onLogout={logout}
         onRefresh={refresh}
         activeListingsCount={availableListings.length}
+        heroInView={heroState.inView}
+        heroIsNight={heroState.isNight}
       />
 
       {apiUnreachable && !noticeDismissed && needsData && (
-        <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 relative z-20">
           <div
             role="status"
             className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-[8px] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-xs text-[var(--status-warning-text)]"
@@ -163,7 +174,7 @@ function MainAppContent() {
         </div>
       )}
 
-      <main id="main-content" className="flex-1 pb-12">
+      <main id="main-content" className="flex-1">
         <div key={location.pathname} className="page-enter">
           <React.Suspense fallback={<Loader text="Loading view..." className="py-16" />}>
             <Routes>
@@ -172,11 +183,10 @@ function MainAppContent() {
                 element={
                   <LandingView
                     totalDivertedMeals={totalDivertedMeals}
-                    activeListingsCount={availableListings.length}
-                    listings={listings}
                     availableListings={availableListings}
                     loading={listingsLoading}
                     onAction={handleAction}
+                    onHeroStateChange={handleHeroStateChange}
                   />
                 }
               />
@@ -212,11 +222,12 @@ function MainAppContent() {
                 }
               />
               <Route path="/impact" element={<ImpactView />} />
+              <Route path="/recognition" element={<RecognitionView listings={listings} />} />
 
-              {/* Redirect legacy routes to Light Your Lantern */}
-              <Route path="/portal" element={<Navigate to="/#light-your-lantern" replace />} />
-              <Route path="/portal/:role" element={<Navigate to="/#light-your-lantern" replace />} />
-              <Route path="/game" element={<Navigate to="/#light-your-lantern" replace />} />
+              {/* Redirect legacy routes to Recognition */}
+              <Route path="/portal" element={<Navigate to="/recognition" replace />} />
+              <Route path="/portal/:role" element={<Navigate to="/recognition" replace />} />
+              <Route path="/game" element={<Navigate to="/recognition" replace />} />
 
               <Route path="*" element={<NotFoundView />} />
             </Routes>
