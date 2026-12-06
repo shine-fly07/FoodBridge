@@ -2,14 +2,24 @@ import React, { useState } from "react";
 import { Utensils, Scale, Leaf, Globe, Building } from "lucide-react";
 import { Card } from "./ui/Card";
 import { calculateWasteKg, calculateCo2eKg } from "../constants/impact";
+import { toFiniteNumber } from "../services/adapters";
 
 export function ImpactStats({ impactData, myOrgImpactData, activeRole }) {
   const [filterMode, setFilterMode] = useState("platform");
 
   const activeStats = filterMode === "org" && myOrgImpactData ? myOrgImpactData : impactData;
-  const totalMeals = activeStats?.meals_diverted ?? activeStats?.meals ?? 120;
-  const wasteKg = activeStats?.waste_kg ?? calculateWasteKg(totalMeals);
-  const co2eKg = activeStats?.co2e_kg ?? calculateCo2eKg(totalMeals);
+  const totalMeals = toFiniteNumber(
+    activeStats?.mealsDiverted ?? activeStats?.totalMeals ?? activeStats?.meals_diverted ?? activeStats?.meals,
+    0
+  );
+  const wasteKg = toFiniteNumber(
+    activeStats?.wasteKg ?? activeStats?.totalWasteKg ?? activeStats?.waste_kg,
+    calculateWasteKg(totalMeals)
+  );
+  const co2eKg = toFiniteNumber(
+    activeStats?.co2eKg ?? activeStats?.totalCo2eKg ?? activeStats?.co2e_kg,
+    calculateCo2eKg(totalMeals)
+  );
 
   return (
     <Card className="mb-8 border-[var(--color-border)] bg-[var(--color-bg-surface)]">

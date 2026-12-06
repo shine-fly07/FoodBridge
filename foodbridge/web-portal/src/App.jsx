@@ -58,8 +58,9 @@ function ScrollHandler() {
 
 function MainAppContent() {
   const location = useLocation();
-  const { currentUser, activeRole, setActiveRole, authModalOpen, authModalOptions, openAuthModal, closeAuthModal, logout } = useAuth();
+  const { currentUser, isAuthenticated, activeRole, setActiveRole, authModalOpen, authModalOptions, openAuthModal, closeAuthModal, logout } = useAuth();
   const { listings, loading, refresh, addListing, claim, collect, distribute, cancel, totalDivertedMeals, availableListings } = useListings();
+  const toast = useToast();
 
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [impactData, setImpactData] = useState(null);
@@ -83,11 +84,43 @@ function MainAppContent() {
     loadStats();
   }, [listings]);
 
+  const executeProtectedAction = async (requiredRole, actionFn) => {
+    if (!isAuthenticated || !currentUser || (requiredRole && currentUser.role !== requiredRole)) {
+      const roleLabel = requiredRole === "volunteer" ? "Volunteer" : requiredRole === "ngo" ? "NGO" : "Donor";
+      toast.info(`Please sign in as a ${roleLabel} to continue.`);
+      return new Promise((resolve, reject) => {
+        openAuthModal({
+          role: requiredRole || activeRole || "donor",
+          tab: "quick",
+          onLoginSuccess: async (loggedInUser) => {
+            if (requiredRole && loggedInUser?.role !== requiredRole) {
+              toast.error(`This action requires a ${roleLabel} account.`);
+              reject(new Error(`Requires ${requiredRole} role`));
+              return;
+            }
+            try {
+              const res = await actionFn();
+              resolve(res);
+            } catch (err) {
+              reject(err);
+            }
+          },
+          onCancel: () => reject(new Error("Authentication cancelled")),
+        });
+      });
+    }
+    return actionFn();
+  };
+
+  const handlePostListing = async (formData) => {
+    return executeProtectedAction("donor", () => addListing(formData));
+  };
+
   const handleAction = async (id, actionType) => {
-    if (actionType === "claim") return claim(id);
-    if (actionType === "collect") return collect(id);
-    if (actionType === "distribute") return distribute(id);
-    if (actionType === "cancel") return cancel(id);
+    if (actionType === "claim") return executeProtectedAction("volunteer", () => claim(id));
+    if (actionType === "collect") return executeProtectedAction("volunteer", () => collect(id));
+    if (actionType === "distribute") return executeProtectedAction("ngo", () => distribute(id));
+    if (actionType === "cancel") return executeProtectedAction("donor", () => cancel(id));
   };
 
   return (
@@ -129,7 +162,7 @@ function MainAppContent() {
             element={
               <DonateView
                 listings={listings}
-                onPostListing={addListing}
+                onPostListing={handlePostListing}
                 onAction={handleAction}
               />
             }
@@ -157,7 +190,7 @@ function MainAppContent() {
             element={
               <PortalView
                 listings={listings}
-                onPostListing={addListing}
+                onPostListing={handlePostListing}
                 onAction={handleAction}
                 impactData={impactData}
                 myOrgImpactData={myOrgImpactData}
@@ -169,7 +202,7 @@ function MainAppContent() {
             element={
               <PortalView
                 listings={listings}
-                onPostListing={addListing}
+                onPostListing={handlePostListing}
                 onAction={handleAction}
                 impactData={impactData}
                 myOrgImpactData={myOrgImpactData}

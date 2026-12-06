@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Utensils, Scale, Sparkles, AlertCircle } from "lucide-react";
 import { fetchImpactSummary } from "../../services/api";
+import { toFiniteNumber } from "../../services/adapters";
 import { calculateWasteKg } from "../../constants/impact";
 
 export function LandingHeroStats({ fallbackMeals = 0, fallbackActive = 0 }) {
@@ -32,9 +33,11 @@ export function LandingHeroStats({ fallbackMeals = 0, fallbackActive = 0 }) {
   }, []);
 
   const hasData = stats !== null || fallbackMeals > 0;
-  const meals = stats?.meals_diverted ?? (fallbackMeals > 0 ? fallbackMeals : null);
+  const rawMeals = stats?.mealsDiverted ?? stats?.meals_diverted ?? stats?.meals;
+  const meals = rawMeals != null ? toFiniteNumber(rawMeals, 0) : (fallbackMeals > 0 ? fallbackMeals : null);
   const wasteKg = meals !== null ? calculateWasteKg(meals) : null;
-  const activeCount = stats?.available ?? (fallbackActive > 0 ? fallbackActive : null);
+  const rawActive = stats?.available;
+  const activeCount = rawActive != null ? toFiniteNumber(rawActive, 0) : (fallbackActive > 0 ? fallbackActive : null);
 
   if (loading) {
     return (

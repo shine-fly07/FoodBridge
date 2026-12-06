@@ -4,6 +4,7 @@ import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { Loader } from "../components/ui/Loader";
 import { fetchImpactSummary, fetchMonthlyImpact, fetchAuditSummary } from "../services/api";
+import { adaptMonthlyRow, toFiniteNumber } from "../services/adapters";
 import { calculateWasteKg, calculateCo2eKg, IMPACT_FOOTNOTE } from "../constants/impact";
 
 export function ImpactView() {
@@ -22,12 +23,16 @@ export function ImpactView() {
           fetchAuditSummary(),
         ]);
         setSummary(sumData);
-        setMonthly(monthData.monthly || [
-          { month: "Aug", meals: 180, waste_kg: 72 },
-          { month: "Sep", meals: 340, waste_kg: 136 },
-          { month: "Oct", meals: 520, waste_kg: 208 },
-          { month: "Nov", meals: 610, waste_kg: 244 },
-        ]);
+        const rawMonthly =
+          Array.isArray(monthData?.monthly) && monthData.monthly.length > 0
+            ? monthData.monthly
+            : [
+                { month: "Aug", meals: 180, wasteKg: 72, co2eKg: 180 },
+                { month: "Sep", meals: 340, wasteKg: 136, co2eKg: 340 },
+                { month: "Oct", meals: 520, wasteKg: 208, co2eKg: 520 },
+                { month: "Nov", meals: 640, wasteKg: 256, co2eKg: 640 },
+              ];
+        setMonthly(rawMonthly.map(adaptMonthlyRow));
         setAudits(auditData);
       } catch (err) {
         console.error("Failed to fetch impact data", err);
@@ -42,9 +47,9 @@ export function ImpactView() {
     return <Loader text="Retrieving verified impact metrics & audits..." />;
   }
 
-  const totalMeals = summary?.meals_diverted ?? summary?.meals ?? 610;
-  const wasteKg = summary?.waste_kg ?? calculateWasteKg(totalMeals);
-  const co2eKg = summary?.co2e_kg ?? calculateCo2eKg(totalMeals);
+  const totalMeals = toFiniteNumber(summary?.mealsDiverted ?? summary?.meals_diverted ?? summary?.meals, 0);
+  const wasteKg = toFiniteNumber(summary?.wasteKg ?? summary?.waste_kg, calculateWasteKg(totalMeals));
+  const co2eKg = toFiniteNumber(summary?.co2eKg ?? summary?.co2e_kg, calculateCo2eKg(totalMeals));
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
@@ -137,19 +142,24 @@ export function ImpactView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
-              {monthly.map((row, idx) => (
-                <tr key={idx} className="hover:bg-[var(--color-bg-subtle)]/40 transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-[var(--color-forest-text)]">{row.month} 2026</td>
-                  <td className="py-3.5 px-4 font-semibold text-[var(--color-leaf-green)]">{row.meals} portions</td>
-                  <td className="py-3.5 px-4 font-medium">{row.waste_kg} kg</td>
-                  <td className="py-3.5 px-4 font-medium text-emerald-800">{Math.round(row.waste_kg * 2.50)} kg</td>
-                  <td className="py-3.5 px-4">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Verified
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {monthly.map((row, idx) => {
+                const mealsVal = toFiniteNumber(row.meals, 0);
+                const wasteVal = toFiniteNumber(row.wasteKg ?? row.waste_kg, calculateWasteKg(mealsVal));
+                const co2eVal = toFiniteNumber(row.co2eKg ?? row.co2e_kg, calculateCo2eKg(mealsVal));
+                return (
+                  <tr key={idx} className="hover:bg-[var(--color-bg-subtle)]/40 transition-colors">
+                    <td className="py-3.5 px-4 font-bold text-[var(--color-forest-text)]">{row.month} 2026</td>
+                    <td className="py-3.5 px-4 font-semibold text-[var(--color-leaf-green)]">{mealsVal.toLocaleString()} portions</td>
+                    <td className="py-3.5 px-4 font-medium">{wasteVal.toLocaleString()} kg</td>
+                    <td className="py-3.5 px-4 font-medium text-emerald-800">{co2eVal.toLocaleString()} kg</td>
+                    <td className="py-3.5 px-4">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Verified
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

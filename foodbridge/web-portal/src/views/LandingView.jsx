@@ -601,7 +601,9 @@ export function LandingView({
           ) : (
             <RevealOnScroll className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {teaserListings.map((listing) => {
-                const expiresAt = listing.expires_at || listing.safe_until;
+                const expiresAt = listing.expiresAt || listing.expires_at || listing.safe_until;
+                const pickupAddr = listing.pickupAddress || listing.pickup_address || "Pickup address provided";
+                const donorName = listing.donor?.name || listing.donor_name || listing.donor?.org || listing.donor_org;
                 return (
                   <div
                     key={listing.id}
@@ -627,11 +629,11 @@ export function LandingView({
                       <div className="text-xs text-[#476352] space-y-1">
                         <div className="flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-[#2E7D4F] shrink-0" />
-                          <span className="truncate">{listing.pickup_address || "Pickup address provided"}</span>
+                          <span className="truncate">{pickupAddr}</span>
                         </div>
-                        {listing.donor_name && (
+                        {donorName && (
                           <div className="text-[11px] text-[#5B7363] pl-5">
-                            From: {listing.donor_name}
+                            From: {donorName}
                           </div>
                         )}
                       </div>

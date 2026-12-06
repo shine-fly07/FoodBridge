@@ -62,7 +62,6 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
       setLoading(true);
       await login({ demoRole: acc.role });
       toast.success(`Active as ${acc.name} (${acc.role.toUpperCase()}).`);
-      onClose();
       if (options.onLoginSuccess) {
         try {
           await options.onLoginSuccess(acc);
@@ -108,7 +107,6 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
         });
 
         toast.success(`Account created successfully! Welcome, ${registeredUser.name}.`);
-        onClose();
         if (options.onLoginSuccess) {
           try {
             await options.onLoginSuccess(registeredUser);
@@ -128,7 +126,6 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
         });
 
         toast.success(`Signed in as ${loggedInUser.name}!`);
-        onClose();
         if (options.onLoginSuccess) {
           try {
             await options.onLoginSuccess(loggedInUser);

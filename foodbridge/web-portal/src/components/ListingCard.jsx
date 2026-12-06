@@ -8,7 +8,11 @@ import { ExpiryBadge } from "./ui/ExpiryBadge";
 export function ListingCard({ listing, activeRole, currentUser, onAction }) {
   const [loading, setLoading] = useState(false);
 
-  const expiresAt = listing.expires_at || listing.safe_until;
+  const expiresAt = listing.expiresAt || listing.expires_at || listing.safe_until;
+  const pickupAddress = listing.pickupAddress || listing.pickup_address || "Campus Canteen";
+  const donorLabel = listing.donor?.name || listing.donor?.org || listing.donor_name || listing.donor_org || "Campus Dining";
+  const volunteerLabel = listing.volunteer?.name || listing.volunteer_name || null;
+  const ngoLabel = listing.ngo?.org || listing.ngo_org || null;
   const isAvailable = listing.status === "available";
   const isClaimed = listing.status === "claimed";
   const isCollected = listing.status === "collected";
@@ -68,14 +72,14 @@ export function ListingCard({ listing, activeRole, currentUser, onAction }) {
           <div className="flex items-start gap-1.5">
             <MapPin className="w-4 h-4 text-[var(--color-tomato-orange)] shrink-0 mt-0.5" />
             <span className="text-[var(--color-forest-text)] font-medium">
-              {listing.pickup_address || listing.pickupAddress || "Campus Canteen"}
+              {pickupAddress}
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
             <User className="w-4 h-4 text-[var(--color-leaf-green)] shrink-0" />
             <span>
-              Donor: <strong className="text-[var(--color-forest-text)]">{listing.donor_name || listing.donor_org || "Campus Dining"}</strong>
+              Donor: <strong className="text-[var(--color-forest-text)]">{donorLabel}</strong>
             </span>
           </div>
 
@@ -85,17 +89,17 @@ export function ListingCard({ listing, activeRole, currentUser, onAction }) {
             </p>
           )}
 
-          {listing.volunteer_name && (
+          {volunteerLabel && (
             <div className="text-[11px] text-[var(--color-text-muted)] pt-1 flex items-center gap-1">
               <Truck className="w-3.5 h-3.5 text-[var(--color-leaf-green)]" />
-              <span>Courier: <strong>{listing.volunteer_name}</strong></span>
+              <span>Courier: <strong>{volunteerLabel}</strong></span>
             </div>
           )}
 
-          {listing.ngo_org && (
+          {ngoLabel && (
             <div className="text-[11px] text-[var(--color-text-muted)] flex items-center gap-1">
               <Building2 className="w-3.5 h-3.5 text-purple-600" />
-              <span>Recipient: <strong>{listing.ngo_org}</strong></span>
+              <span>Recipient: <strong>{ngoLabel}</strong></span>
             </div>
           )}
         </div>
