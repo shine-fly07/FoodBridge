@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { Crosshair, MapPin, X } from "lucide-react";
-import { Button } from "../components/ui/Button";
+import { Button } from "../ui/Button";
 
 function readCssVar(name, fallback) {
   if (typeof window === "undefined") return fallback;
