@@ -107,7 +107,10 @@ export function DeliveryMapModal({ isOpen, onClose, listing }) {
               </span>
             </div>
           )}
-          <div className="pt-1 flex justify-end">
+          <div className="pt-1 flex items-center justify-between gap-3">
+            <span className="text-[10px] text-[var(--color-text-light)]">
+              Map tiles &copy; OpenStreetMap contributors
+            </span>
             <Button variant="secondary" size="sm" onClick={onClose}>
               Close Map
             </Button>

@@ -154,13 +154,18 @@ export function CoordinatePicker({
         </div>
 
         <div className="px-5 py-3.5 border-t border-[var(--color-border)] bg-[var(--color-bg-surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-[var(--color-text-muted)] flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-[var(--color-leaf-green)] shrink-0" />
-            <span>
-              {selectedCoords
-                ? `${selectedCoords.latitude.toFixed(5)}, ${selectedCoords.longitude.toFixed(5)}`
-                : "Click the map to place a pin"}
-            </span>
+          <div className="space-y-0.5">
+            <div className="text-xs text-[var(--color-text-muted)] flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-[var(--color-leaf-green)] shrink-0" />
+              <span>
+                {selectedCoords
+                  ? `${selectedCoords.latitude.toFixed(5)}, ${selectedCoords.longitude.toFixed(5)}`
+                  : "Click the map to place a pin"}
+              </span>
+            </div>
+            <div className="text-[10px] text-[var(--color-text-light)]">
+              Map tiles &amp; geocoding &copy; OpenStreetMap contributors
+            </div>
           </div>
 
           <div className="flex items-center gap-2 justify-end">
