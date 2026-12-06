@@ -110,7 +110,7 @@ export function interpolateHeroColors(p) {
 export function computeHeroGeometry(rawP) {
   const p = clamp(rawP, 0, 1);
   const sunT = Math.min(p / 0.62, 1);
-  const sunY = 250 + 125 * Math.pow(sunT, 1.3);
+  const sunY = 250 + 132 * Math.pow(sunT, 1.3);
   const sunScale = 1 + 0.25 * sunT;
   const sunGlowOpacity = 0.9 * (1 - 0.5 * sunT) * clamp(1 - (p - 0.62) / 0.2, 0, 1);
 

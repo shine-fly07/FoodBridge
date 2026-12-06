@@ -106,12 +106,14 @@ export function LandingView({
     };
   }, []);
 
-  const syncDiscreteState = (p) => {
+  const syncDiscreteState = (p, inViewOverride) => {
     const nextNight = p >= 0.5;
-    if (nextNight !== lastIsNightRef.current) {
+    const nextInView = typeof inViewOverride === "boolean" ? inViewOverride : heroInViewRef.current;
+    if (nextNight !== lastIsNightRef.current || nextInView !== heroInViewRef.current) {
       lastIsNightRef.current = nextNight;
+      heroInViewRef.current = nextInView;
       setHeroIsNight(nextNight);
-      onHeroStateChange({ inView: heroInViewRef.current, isNight: nextNight });
+      onHeroStateChange({ inView: nextInView, isNight: nextNight });
     }
   };
 
@@ -124,17 +126,29 @@ export function LandingView({
     targetPRef.current = initialP;
     currentPRef.current = initialP;
     sceneRef.current?.applyProgress(initialP);
-    syncDiscreteState(initialP);
+
+    const computeNavInView = () => {
+      if (!wrapperRef.current) return false;
+      const rect = wrapperRef.current.getBoundingClientRect();
+      return rect.bottom > window.innerHeight - 20 && rect.top <= 64;
+    };
+
+    const initialInView = computeNavInView();
+    heroInViewRef.current = initialInView;
+    lastIsNightRef.current = initialP >= 0.5;
+    setHeroIsNight(initialP >= 0.5);
+    onHeroStateChange({ inView: initialInView, isNight: initialP >= 0.5 });
 
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries.some((e) => e.isIntersecting);
-        heroInViewRef.current = visible;
-        onHeroStateChange({ inView: visible, isNight: lastIsNightRef.current });
         if (!visible && rafRef.current) {
           cancelAnimationFrame(rafRef.current);
           rafRef.current = null;
-        } else if (visible && !reducedMotion) {
+        }
+        const navInView = visible && computeNavInView();
+        syncDiscreteState(currentPRef.current, navInView);
+        if (visible && !reducedMotion) {
           scheduleFrame();
         }
       },
@@ -144,25 +158,38 @@ export function LandingView({
 
     function step() {
       rafRef.current = null;
-      if (!heroInViewRef.current) return;
+      if (!wrapperRef.current) return;
+      const rect = wrapperRef.current.getBoundingClientRect();
+      if (rect.bottom <= 0) return;
       const { next, settled } = dampProgress(currentPRef.current, targetPRef.current, 0.12, 0.001);
       currentPRef.current = next;
       sceneRef.current?.applyProgress(next);
-      syncDiscreteState(next);
+      syncDiscreteState(next, computeNavInView());
       if (!settled) {
         rafRef.current = requestAnimationFrame(step);
       }
     }
 
     function scheduleFrame() {
-      if (!rafRef.current && heroInViewRef.current) {
+      if (!rafRef.current) {
         rafRef.current = requestAnimationFrame(step);
       }
     }
 
     if (reducedMotion) {
+      const handleReducedScroll = () => {
+        syncDiscreteState(currentPRef.current, computeNavInView());
+      };
+      window.addEventListener("scroll", handleReducedScroll, { passive: true });
+      window.addEventListener("resize", handleReducedScroll, { passive: true });
       return () => {
         observer.disconnect();
+        window.removeEventListener("scroll", handleReducedScroll);
+        window.removeEventListener("resize", handleReducedScroll);
+        if (rafRef.current) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
         onHeroStateChange({ inView: false, isNight: false });
       };
     }
@@ -172,6 +199,7 @@ export function LandingView({
       const rect = wrapperRef.current.getBoundingClientRect();
       const scrolled = Math.max(0, -rect.top);
       targetPRef.current = computeScrollProgress(scrolled, rect.height, window.innerHeight);
+      syncDiscreteState(currentPRef.current, computeNavInView());
       scheduleFrame();
     };
 
@@ -183,7 +211,10 @@ export function LandingView({
       observer.disconnect();
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("resize", handleScroll);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       onHeroStateChange({ inView: false, isNight: false });
     };
   }, [reducedMotion]);
@@ -266,7 +297,7 @@ export function LandingView({
     : { backgroundColor: "#3a1220", color: "#fbf4ef", borderColor: "transparent" };
   const secondaryBtnStyle = heroIsNight
     ? {
-        backgroundColor: "rgba(251, 244, 239, 0.18)",
+        backgroundColor: "rgba(28, 10, 16, 0.56)",
         color: "#f6ebee",
         borderColor: "rgba(246, 235, 238, 0.42)",
       }
@@ -351,11 +382,11 @@ export function LandingView({
             </div>
           </div>
 
-          {/* Bottom fade into active theme background */}
+          {/* Bottom fade into active section surface */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-32 z-10"
-            style={{ background: "linear-gradient(to bottom, transparent, var(--background))" }}
+            style={{ background: "linear-gradient(to bottom, transparent, var(--surface))" }}
           />
         </div>
       </section>

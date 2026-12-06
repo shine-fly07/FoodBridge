@@ -94,7 +94,7 @@ describe("HeroScene scroll math & keyframe interpolation", () => {
     assert.ok(golden.sunY < sunset.sunY);
     assert.ok(sunset.sunY < dusk.sunY);
     assert.ok(dusk.sunY >= 340, `Expected sunY >= 340 at dusk (p=0.68), got ${dusk.sunY}`);
-    assert.equal(night.sunY, 375);
+    assert.equal(night.sunY, 382);
     assert.equal(night.sunGlowOpacity, 0);
 
     assert.equal(golden.starsOpacity, 0);
