@@ -18,8 +18,9 @@
     "db:seed": "npm --prefix backend run db:seed",
     "db:init": "npm --prefix backend run db:init",
     "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix web-portal test",
     "test:e2e": "node test_browser_suite.cjs",
-    "test": "npm run test:backend && npm run test:e2e",
+    "test": "npm run test:frontend && npm run test:backend && npm run test:e2e",
     "kill:ports": "node scripts/kill_ports.js"
   }
 }
