@@ -4,6 +4,8 @@ import { Button } from "../../components/ui/Button";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ui/Toast";
 import { issueLanternCertificate } from "../../services/api";
+import { extractFieldErrors } from "../../services/adapters";
+import { FIELD_LIMITS } from "../../../../shared/fieldLimits";
 
 const LANTERNS = [
   { id: "hope", name: "Hope", tagline: "A steadier path forward", cssVar: "--lantern-hope" },
@@ -153,6 +155,7 @@ export function LightYourLantern({ listings = [] }) {
 
   const [selectedLanternId, setSelectedLanternId] = useState("hope");
   const [participantName, setParticipantName] = useState("");
+  const [nameError, setNameError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [issuedCert, setIssuedCert] = useState(null);
 
@@ -198,8 +201,12 @@ export function LightYourLantern({ listings = [] }) {
     }
 
     const cleanName = participantName.trim() || currentUser.name;
-    if (!cleanName || cleanName.length < 2) {
-      toast.error("Enter at least 2 characters for the name on your certificate.");
+    if (!cleanName || cleanName.length < FIELD_LIMITS.certificateNameMin) {
+      setNameError(`Enter a name of at least ${FIELD_LIMITS.certificateNameMin} characters for your certificate.`);
+      return;
+    }
+    if (cleanName.length > FIELD_LIMITS.certificateNameMax) {
+      setNameError(`Keep the certificate name under ${FIELD_LIMITS.certificateNameMax} characters.`);
       return;
     }
 
@@ -209,10 +216,11 @@ export function LightYourLantern({ listings = [] }) {
       (effectiveRole === "ngo" && hasNgoActivity);
 
     if (!eligible) {
-      toast.error(roleRequirementText);
+      setNameError(roleRequirementText);
       return;
     }
 
+    setNameError("");
     setSubmitting(true);
     try {
       const result = await issueLanternCertificate({
@@ -242,7 +250,12 @@ export function LightYourLantern({ listings = [] }) {
       });
       toast.success(`${selectedLantern.name} Lantern recorded. Your certificate and badge are ready to download.`);
     } catch (err) {
-      toast.error(err.message || "Could not generate lantern certificate. Please try again.");
+      const apiFields = extractFieldErrors(err);
+      if (apiFields.name) {
+        setNameError(apiFields.name);
+      } else {
+        toast.error(err.message || "Could not generate lantern certificate. Please try again.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -312,17 +325,34 @@ export function LightYourLantern({ listings = [] }) {
               <p className="text-xs text-[var(--text-secondary)]">{roleRequirementText}</p>
 
               <div className="space-y-1.5">
-                <label htmlFor="lantern-participant-name" className="block text-xs font-semibold text-[var(--text)]">
-                  Recipient name on certificate and badge
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="lantern-participant-name" className="block text-xs font-semibold text-[var(--text)]">
+                    Recipient name on certificate and badge
+                  </label>
+                  <span className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
+                    {participantName.length}/{FIELD_LIMITS.certificateNameMax}
+                  </span>
+                </div>
                 <input
                   id="lantern-participant-name"
                   type="text"
+                  maxLength={FIELD_LIMITS.certificateNameMax}
+                  aria-invalid={nameError ? "true" : undefined}
                   value={participantName}
-                  onChange={(e) => setParticipantName(e.target.value)}
+                  onChange={(e) => {
+                    setParticipantName(e.target.value);
+                    if (nameError) setNameError("");
+                  }}
                   placeholder="Enter your name"
-                  className="w-full px-3.5 py-2.5 rounded-[8px] border border-[var(--border-input)] bg-[var(--surface)] text-sm text-[var(--text)] placeholder:text-[var(--text-secondary)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-and-focus)]"
+                  className={`w-full px-3.5 py-2.5 rounded-[8px] border bg-[var(--surface)] text-sm text-[var(--text)] placeholder:text-[var(--text-secondary)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-and-focus)] ${
+                    nameError ? "border-[var(--status-error-text)]" : "border-[var(--border-input)]"
+                  }`}
                 />
+                {nameError && (
+                  <p role="alert" className="text-xs font-medium text-[var(--status-error-text)]">
+                    {nameError}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">

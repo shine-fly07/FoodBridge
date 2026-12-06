@@ -6,6 +6,8 @@ import { Input, Textarea } from "./ui/FormField";
 import { useToast } from "./ui/Toast";
 import { CoordinatePicker } from "./map/CoordinatePicker";
 import { reverseGeocodeCoords } from "../services/api";
+import { extractFieldErrors } from "../services/adapters";
+import { FIELD_LIMITS } from "../../../shared/fieldLimits";
 
 export function DonorForm({ onPostListing, currentUser }) {
   const [title, setTitle] = useState("");
@@ -44,7 +46,10 @@ export function DonorForm({ onPostListing, currentUser }) {
 
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
-      toast.error("Location services are unavailable in this browser. Choose your pickup point on the map instead.");
+      setErrors((prev) => ({
+        ...prev,
+        pin: "Location services are unavailable in this browser. Choose your pickup point on the map instead.",
+      }));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -56,18 +61,19 @@ export function DonorForm({ onPostListing, currentUser }) {
         setErrors((prev) => ({ ...prev, pin: undefined, pickupAddress: undefined }));
         reverseGeocodeCoords(lat, lng)
           .then((addr) => {
-            setPickupAddress(addr);
-            toast.success("Current pickup location pinned.");
+            setPickupAddress(addr.slice(0, FIELD_LIMITS.listingAddressMax));
           })
           .catch(() => {
             if (!pickupAddress.trim()) {
               setPickupAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
             }
-            toast.info("Pickup coordinates saved.");
           });
       },
       (err) => {
-        toast.error(err.message || "Could not access device location. Use 'Choose on map' to place the pickup pin.");
+        setErrors((prev) => ({
+          ...prev,
+          pin: err.message || "Could not read device location. Choose your pickup pin on the map instead.",
+        }));
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -80,8 +86,7 @@ export function DonorForm({ onPostListing, currentUser }) {
     setPickerOpen(false);
     reverseGeocodeCoords(latitude, longitude)
       .then((addr) => {
-        setPickupAddress(addr);
-        toast.success("Pickup address updated from the selected map point.");
+        setPickupAddress(addr.slice(0, FIELD_LIMITS.listingAddressMax));
       })
       .catch(() => {
         if (!pickupAddress.trim()) {
@@ -94,23 +99,35 @@ export function DonorForm({ onPostListing, currentUser }) {
     e.preventDefault();
     const nextErrors = {};
 
-    if (!title.trim() || title.trim().length < 3) {
-      nextErrors.title = "Describe the food batch in at least 3 characters (for example, '50 servings rice and lentils').";
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle || trimmedTitle.length < FIELD_LIMITS.listingTitleMin) {
+      nextErrors.title = `Enter a food batch description of at least ${FIELD_LIMITS.listingTitleMin} characters.`;
+    } else if (trimmedTitle.length > FIELD_LIMITS.listingTitleMax) {
+      nextErrors.title = `Keep the description under ${FIELD_LIMITS.listingTitleMax} characters.`;
     }
+
     const mealCount = Number(meals);
     if (!Number.isInteger(mealCount) || mealCount < 1) {
       nextErrors.meals = "Enter a whole number of portions greater than zero.";
     }
-    if (!pickupAddress.trim() || pickupAddress.trim().length < 5) {
-      nextErrors.pickupAddress = "Enter a full pickup dock or street address (at least 5 characters).";
+
+    const trimmedAddr = pickupAddress.trim();
+    if (!trimmedAddr || trimmedAddr.length < FIELD_LIMITS.listingAddressMin) {
+      nextErrors.pickupAddress = `Enter a pickup address of at least ${FIELD_LIMITS.listingAddressMin} characters.`;
+    } else if (trimmedAddr.length > FIELD_LIMITS.listingAddressMax) {
+      nextErrors.pickupAddress = `Keep the pickup address under ${FIELD_LIMITS.listingAddressMax} characters.`;
     }
+
+    if (notes.trim().length > FIELD_LIMITS.listingNotesMax) {
+      nextErrors.notes = `Keep notes under ${FIELD_LIMITS.listingNotesMax} characters.`;
+    }
+
     if (!hasPin) {
       nextErrors.pin = "Set a pickup map pin using GPS or 'Choose on map' before publishing.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      toast.error("Check the highlighted fields and try publishing again.");
       return;
     }
 
@@ -120,12 +137,12 @@ export function DonorForm({ onPostListing, currentUser }) {
     setIsSubmitting(true);
     try {
       await onPostListing({
-        title: title.trim(),
+        title: trimmedTitle,
         meals: mealCount,
         expiresInMinutes: Number(expiresInMinutes),
         safe_until: safeUntilDate.toISOString(),
-        pickup_address: pickupAddress.trim(),
-        pickupAddress: pickupAddress.trim(),
+        pickup_address: trimmedAddr,
+        pickupAddress: trimmedAddr,
         pickupLatitude: Number(pickupLatitude),
         pickupLongitude: Number(pickupLongitude),
         notes: notes.trim(),
@@ -139,8 +156,11 @@ export function DonorForm({ onPostListing, currentUser }) {
       setPickupLatitude("");
       setPickupLongitude("");
       setNotes("");
-    } catch (_err) {
-      // Handled in hook/App
+    } catch (err) {
+      const apiFieldErrors = extractFieldErrors(err);
+      if (Object.keys(apiFieldErrors).length > 0) {
+        setErrors(apiFieldErrors);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -174,6 +194,8 @@ export function DonorForm({ onPostListing, currentUser }) {
             label="Food batch description"
             placeholder="e.g. 50 servings fresh vegetable pasta and salad"
             value={title}
+            maxLength={FIELD_LIMITS.listingTitleMax}
+            showCounter
             error={errors.title}
             onChange={(e) => {
               setTitle(e.target.value);
@@ -223,6 +245,8 @@ export function DonorForm({ onPostListing, currentUser }) {
             label="Pickup address or loading dock"
             placeholder="e.g. Dining Hall Gate 3, West Kitchen Dock"
             value={pickupAddress}
+            maxLength={FIELD_LIMITS.listingAddressMax}
+            showCounter
             error={errors.pickupAddress}
             onChange={(e) => {
               setPickupAddress(e.target.value);
@@ -277,7 +301,13 @@ export function DonorForm({ onPostListing, currentUser }) {
             label="Packaging and allergen notes (optional)"
             placeholder="e.g. Vegetarian trays, allergen details, dock phone extension"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            maxLength={FIELD_LIMITS.listingNotesMax}
+            showCounter
+            error={errors.notes}
+            onChange={(e) => {
+              setNotes(e.target.value);
+              if (errors.notes) setErrors((p) => ({ ...p, notes: undefined }));
+            }}
             rows={2}
           />
 

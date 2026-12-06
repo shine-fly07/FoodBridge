@@ -1,4 +1,20 @@
 import { calculateWasteKg, calculateCo2eKg } from "../constants/impact.js";
+import { buildShortAddressLabel } from "../../../shared/fieldLimits.js";
+
+/**
+ * Extract field-level validation errors from an API Validation Error (`details: [{ field, message }]`).
+ */
+export function extractFieldErrors(err) {
+  const out = {};
+  if (Array.isArray(err?.details)) {
+    for (const item of err.details) {
+      if (item?.field && item?.message && !out[item.field]) {
+        out[item.field] = item.message;
+      }
+    }
+  }
+  return out;
+}
 
 /**
  * Coerce a value to a finite number, returning `fallback` when missing or NaN.
@@ -57,7 +73,13 @@ export function adaptListing(raw) {
     : null;
 
   const pickupAddress = raw.pickupAddress ?? raw.pickup_address ?? "";
+  const pickupShortLabel =
+    raw.pickupShortLabel ?? raw.pickup_short_label ?? buildShortAddressLabel(pickupAddress);
   const dropoffAddress = raw.dropoffAddress ?? raw.dropoff_address ?? null;
+  const dropoffShortLabel =
+    raw.dropoffShortLabel ??
+    raw.dropoff_short_label ??
+    (dropoffAddress ? buildShortAddressLabel(dropoffAddress) : null);
   const pickupLatitude = raw.pickupLatitude ?? raw.pickup_latitude ?? null;
   const pickupLongitude = raw.pickupLongitude ?? raw.pickup_longitude ?? null;
   const dropoffLatitude = raw.dropoffLatitude ?? raw.dropoff_latitude ?? null;
@@ -85,7 +107,9 @@ export function adaptListing(raw) {
 
     // Canonical camelCase + nested entities
     pickupAddress,
+    pickupShortLabel,
     dropoffAddress,
+    dropoffShortLabel,
     pickupLatitude: pickupLatitude != null ? Number(pickupLatitude) : null,
     pickupLongitude: pickupLongitude != null ? Number(pickupLongitude) : null,
     dropoffLatitude: dropoffLatitude != null ? Number(dropoffLatitude) : null,

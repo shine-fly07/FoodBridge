@@ -655,4 +655,56 @@ describe("FoodBridge Hardened API Test Suite", () => {
       .send({ name: "X".repeat(300 * 1024), role: "Donor", badge: "100 Meals" });
     assert.equal(oversizedRes.status, 413);
   });
+
+  test("18. Shared Field Limits: 200-char Address Succeeds, 161-char Description & Empty Address Fail Cleanly", async () => {
+    // 200-character pickup address succeeds and builds <=80-char short label
+    const longAddress =
+      "Arab Lane B street, Arab Lines, Ashok Nagar, Ashokanagar, Bengaluru Central City Corporation, Bengaluru North Subdivision, Bengaluru Urban District, Karnataka State, Southern Region, 560025, India!";
+    assert.ok(longAddress.length >= 195 && longAddress.length <= 210);
+    const padAddress = longAddress.padEnd(200, "x").slice(0, 200);
+    assert.equal(padAddress.length, 200);
+
+    const okRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({
+        title: "Fresh Canteen Trays",
+        meals: 25,
+        pickupAddress: padAddress,
+        expiresInMinutes: 120,
+      });
+    assert.equal(okRes.status, 201);
+    assert.equal(okRes.body.pickupAddress.length, 200);
+    assert.ok(okRes.body.pickupShortLabel && okRes.body.pickupShortLabel.length <= 80);
+
+    // 161-character description fails with friendly field-level message
+    const tooLongTitle = "T".repeat(161);
+    const badTitleRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({
+        title: tooLongTitle,
+        meals: 25,
+        pickupAddress: "Central Dining Hall Dock 2",
+        expiresInMinutes: 120,
+      });
+    assert.equal(badTitleRes.status, 422);
+    assert.equal(badTitleRes.body.error.code, "VALIDATION_ERROR");
+    const titleErr = badTitleRes.body.error.details?.find((d) => d.field === "title");
+    assert.equal(titleErr?.message, "Keep the description under 160 characters.");
+
+    // Empty pickup address fails with its own field-level message
+    const emptyAddrRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({
+        title: "Valid Surplus Meal Batch",
+        meals: 25,
+        pickupAddress: "",
+        expiresInMinutes: 120,
+      });
+    assert.equal(emptyAddrRes.status, 422);
+    const addrErr = emptyAddrRes.body.error.details?.find((d) => d.field === "pickupAddress");
+    assert.equal(addrErr?.message, "Enter a pickup address of at least 5 characters.");
+  });
 });

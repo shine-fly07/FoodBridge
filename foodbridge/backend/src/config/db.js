@@ -296,7 +296,7 @@ function handleMemoryQuery(text, params = []) {
     const id = memoryStore.listings.length + 1;
     const donorId = Number(params[0]) || 1;
     const donor = memoryStore.users.find((u) => u.id === donorId) || memoryStore.users[0];
-    const mins = Number(params[5]) || 120;
+    const mins = Number(params[6]) || 120;
     const item = {
       id,
       donor_id: donorId,
@@ -306,12 +306,14 @@ function handleMemoryQuery(text, params = []) {
       title: params[1],
       meals: Number(params[2]),
       pickup_address: params[3],
-      pickup_latitude: params[6] != null ? Number(params[6]) : null,
-      pickup_longitude: params[7] != null ? Number(params[7]) : null,
+      pickup_short_label: params[4] || params[3],
+      pickup_latitude: params[7] != null ? Number(params[7]) : null,
+      pickup_longitude: params[8] != null ? Number(params[8]) : null,
       dropoff_address: null,
+      dropoff_short_label: null,
       dropoff_latitude: null,
       dropoff_longitude: null,
-      notes: params[4] || null,
+      notes: params[5] || null,
       expires_at: new Date(now + mins * 60000).toISOString(),
       status: "available",
       volunteer_id: null,
@@ -340,8 +342,9 @@ function handleMemoryQuery(text, params = []) {
       const ngo = memoryStore.users.find((u) => u.id === item.ngo_id);
       item.ngo_org = ngo ? ngo.org || ngo.name : "Community Shelter";
       item.dropoff_address = params[2] || item.ngo_org;
-      item.dropoff_latitude = params[3] != null ? Number(params[3]) : null;
-      item.dropoff_longitude = params[4] != null ? Number(params[4]) : null;
+      item.dropoff_short_label = params[3] || item.dropoff_address;
+      item.dropoff_latitude = params[4] != null ? Number(params[4]) : null;
+      item.dropoff_longitude = params[5] != null ? Number(params[5]) : null;
       item.accepted_at = new Date().toISOString();
       return { rows: [item], rowCount: 1 };
     }

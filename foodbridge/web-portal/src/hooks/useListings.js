@@ -79,15 +79,20 @@ export function useListings(pollIntervalMs = 20000) {
     };
   }, [loadListings, pollIntervalMs]);
 
+  const isFieldValidationError = (err) =>
+    err?.code === "VALIDATION_ERROR" || err?.status === 422 || err?.status === 400;
+
   // Actions
   const addListing = async (formData) => {
     try {
       const created = await apiCreateListing(formData, currentUser);
-      toast.success(`Success! Listed ${created.meals || formData.meals} meals for rescue.`);
+      toast.success(`Listed ${created.meals || formData.meals} meals for rescue.`);
       await loadListings(true);
       return created;
     } catch (err) {
-      toast.error(err.message || "Failed to create listing.");
+      if (!isFieldValidationError(err)) {
+        toast.error(err.message || "Could not publish listing. Please try again.");
+      }
       throw err;
     }
   };
@@ -95,11 +100,13 @@ export function useListings(pollIntervalMs = 20000) {
   const acceptNgo = async (id, payload) => {
     try {
       const updated = await apiAcceptNgoListing(id, payload, currentUser);
-      toast.success("Order accepted! Drop-off location shared with volunteers.");
+      toast.success("Order accepted. Drop-off location shared with volunteers.");
       await loadListings(true);
       return updated;
     } catch (err) {
-      toast.error(err.message || "Could not accept donation.");
+      if (!isFieldValidationError(err)) {
+        toast.error(err.message || "Could not accept donation. Please try again.");
+      }
       throw err;
     }
   };

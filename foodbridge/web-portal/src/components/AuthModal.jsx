@@ -5,11 +5,13 @@ import { Button } from "./ui/Button";
 import { Input, Select } from "./ui/FormField";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "./ui/Toast";
+import { extractFieldErrors } from "../services/adapters";
+import { FIELD_LIMITS } from "../../../shared/fieldLimits";
 
 export function AuthModal({ isOpen, onClose, options = {} }) {
   const { login, signup } = useAuth();
   const toast = useToast();
-  const [tab, setTab] = useState("quick"); // "quick" | "account"
+  const [tab, setTab] = useState("quick");
   const [isRegisterMode, setIsRegisterMode] = useState(false);
 
   const demoAccounts = [
@@ -44,17 +46,15 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
   const [org, setOrg] = useState("");
   const [phone, setPhone] = useState("");
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setFormError("");
-      if (options.role) {
-        setRole(options.role);
-      }
-      if (options.tab) {
-        setTab(options.tab);
-      }
+      setFieldErrors({});
+      if (options.role) setRole(options.role);
+      if (options.tab) setTab(options.tab);
     }
   }, [isOpen, options]);
 
@@ -62,6 +62,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
     try {
       setLoading(true);
       setFormError("");
+      setFieldErrors({});
       await login({ demoRole: acc.role });
       toast.success(`Signed in as ${acc.name} (${acc.role}).`);
       if (options.onLoginSuccess) {
@@ -81,24 +82,44 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setFormError("");
+    const nextFields = {};
 
+    if (isRegisterMode) {
+      if (!name.trim() || name.trim().length < FIELD_LIMITS.signupNameMin) {
+        nextFields.name = `Enter a name of at least ${FIELD_LIMITS.signupNameMin} characters.`;
+      } else if (name.trim().length > FIELD_LIMITS.signupNameMax) {
+        nextFields.name = `Keep your name under ${FIELD_LIMITS.signupNameMax} characters.`;
+      }
+      if (!email.trim() || !email.includes("@")) {
+        nextFields.email = "Enter a valid email address (for example, name@organization.org).";
+      } else if (email.trim().length > FIELD_LIMITS.signupEmailMax) {
+        nextFields.email = `Keep email under ${FIELD_LIMITS.signupEmailMax} characters.`;
+      }
+      if (!password || password.length < FIELD_LIMITS.signupPasswordMin) {
+        nextFields.password = `Choose a password of at least ${FIELD_LIMITS.signupPasswordMin} characters.`;
+      } else if (password.length > FIELD_LIMITS.signupPasswordMax) {
+        nextFields.password = `Keep password under ${FIELD_LIMITS.signupPasswordMax} characters.`;
+      }
+      if (org.trim().length > FIELD_LIMITS.signupOrgMax) {
+        nextFields.org = `Keep organization name under ${FIELD_LIMITS.signupOrgMax} characters.`;
+      }
+      if (phone.trim().length > FIELD_LIMITS.signupPhoneMax) {
+        nextFields.phone = `Keep phone number under ${FIELD_LIMITS.signupPhoneMax} characters.`;
+      }
+    } else {
+      if (!email.trim()) nextFields.email = "Enter your email address.";
+      if (!password) nextFields.password = "Enter your password.";
+    }
+
+    if (Object.keys(nextFields).length > 0) {
+      setFieldErrors(nextFields);
+      return;
+    }
+
+    setFieldErrors({});
     try {
       setLoading(true);
-
       if (isRegisterMode) {
-        if (!name.trim()) {
-          setFormError("Enter your full name to register your account.");
-          return;
-        }
-        if (!email.trim() || !email.includes("@")) {
-          setFormError("Enter a valid email address (for example, name@organization.org).");
-          return;
-        }
-        if (!password || password.length < 8) {
-          setFormError("Choose a password of at least 8 characters.");
-          return;
-        }
-
         const registeredUser = await signup({
           name: name.trim(),
           email: email.trim(),
@@ -107,7 +128,6 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
           org: org.trim() || undefined,
           phone: phone.trim() || undefined,
         });
-
         toast.success(`Account created. Welcome, ${registeredUser.name}.`);
         if (options.onLoginSuccess) {
           try {
@@ -115,16 +135,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
           } catch (_e) {}
         }
       } else {
-        if (!email.trim() || !password) {
-          setFormError("Enter both your email address and password to continue.");
-          return;
-        }
-
-        const loggedInUser = await login({
-          email: email.trim(),
-          password,
-        });
-
+        const loggedInUser = await login({ email: email.trim(), password });
         toast.success(`Signed in as ${loggedInUser.name}.`);
         if (options.onLoginSuccess) {
           try {
@@ -133,9 +144,16 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
         }
       }
     } catch (err) {
-      const msg = err.message || "Sign-in failed. Check your email and password and try again.";
-      setFormError(msg);
-      toast.error(msg);
+      const apiFields = extractFieldErrors(err);
+      if (Object.keys(apiFields).length > 0) {
+        setFieldErrors(apiFields);
+      } else {
+        const msg = err.message || "Sign-in failed. Check your email and password and try again.";
+        setFormError(msg);
+        if (!err.status || err.status >= 500) {
+          toast.error(msg);
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -164,6 +182,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
             onClick={() => {
               setTab("quick");
               setFormError("");
+              setFieldErrors({});
             }}
             className={`py-2 text-xs font-semibold rounded-[6px] transition-colors cursor-pointer ${
               tab === "quick"
@@ -178,6 +197,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
             onClick={() => {
               setTab("account");
               setFormError("");
+              setFieldErrors({});
             }}
             className={`py-2 text-xs font-semibold rounded-[6px] transition-colors cursor-pointer ${
               tab === "account"
@@ -221,7 +241,13 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
                 label="Full name"
                 placeholder="e.g. Maria Gonzalez"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                maxLength={FIELD_LIMITS.signupNameMax}
+                showCounter
+                error={fieldErrors.name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                }}
                 required
               />
             )}
@@ -231,7 +257,12 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
               type="email"
               placeholder="you@organization.org"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              maxLength={FIELD_LIMITS.signupEmailMax}
+              error={fieldErrors.email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+              }}
               required
             />
 
@@ -240,7 +271,13 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
               type="password"
               placeholder={isRegisterMode ? "At least 8 characters" : "Enter your password"}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              maxLength={FIELD_LIMITS.signupPasswordMax}
+              helperText={isRegisterMode ? `Use ${FIELD_LIMITS.signupPasswordMin} to ${FIELD_LIMITS.signupPasswordMax} characters.` : undefined}
+              error={fieldErrors.password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
+              }}
               required
             />
 
@@ -256,14 +293,26 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
                   label="Organization or kitchen name"
                   placeholder="e.g. Green Valley Dining Hall"
                   value={org}
-                  onChange={(e) => setOrg(e.target.value)}
+                  maxLength={FIELD_LIMITS.signupOrgMax}
+                  showCounter
+                  error={fieldErrors.org}
+                  onChange={(e) => {
+                    setOrg(e.target.value);
+                    if (fieldErrors.org) setFieldErrors((p) => ({ ...p, org: undefined }));
+                  }}
                 />
 
                 <Input
                   label="Contact phone for handoffs (optional)"
                   placeholder="e.g. +91 98765 43210"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  maxLength={FIELD_LIMITS.signupPhoneMax}
+                  showCounter
+                  error={fieldErrors.phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: undefined }));
+                  }}
                 />
               </>
             )}
@@ -278,6 +327,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
                 onClick={() => {
                   setIsRegisterMode(!isRegisterMode);
                   setFormError("");
+                  setFieldErrors({});
                 }}
                 className="text-xs font-semibold text-[var(--link-and-focus)] hover:underline cursor-pointer"
               >

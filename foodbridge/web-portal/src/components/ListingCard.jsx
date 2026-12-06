@@ -41,7 +41,9 @@ export function ListingCard({
 
   const expiresAt = listing.expiresAt || listing.expires_at || listing.safe_until;
   const pickupAddress = listing.pickupAddress || listing.pickup_address || "Campus kitchen pickup dock";
+  const pickupDisplay = listing.pickupShortLabel || pickupAddress;
   const dropoffAddress = listing.dropoffAddress || listing.dropoff_address || null;
+  const dropoffDisplay = listing.dropoffShortLabel || dropoffAddress;
   const donorLabel = listing.donor?.name || listing.donor?.org || listing.donor_name || listing.donor_org || "Partner kitchen";
   const volunteerLabel = listing.volunteer?.name || listing.volunteer_name || null;
   const ngoLabel = listing.ngo?.org || listing.ngo_org || null;
@@ -199,15 +201,15 @@ export function ListingCard({
         </div>
 
         <div className="space-y-2 text-xs text-[var(--text-secondary)] mb-3">
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-2" title={pickupAddress}>
             <MapPin className="w-4 h-4 text-[var(--link-and-focus)] shrink-0 mt-0.5" aria-hidden="true" />
-            <span className="text-[var(--text)] font-medium">{pickupAddress}</span>
+            <span className="text-[var(--text)] font-medium">{pickupDisplay}</span>
           </div>
 
-          {dropoffAddress && (
-            <div className="flex items-start gap-2">
+          {dropoffDisplay && (
+            <div className="flex items-start gap-2" title={dropoffAddress}>
               <Building2 className="w-4 h-4 text-[var(--link-and-focus)] shrink-0 mt-0.5" aria-hidden="true" />
-              <span className="text-[var(--text)] font-medium">Drop-off: {dropoffAddress}</span>
+              <span className="text-[var(--text)] font-medium">Drop-off: {dropoffDisplay}</span>
             </div>
           )}
 

@@ -2,13 +2,20 @@ import crypto from "crypto";
 import { z } from "zod";
 import { pool } from "../config/db.js";
 import { AppError } from "../middleware/errors.js";
+import { FIELD_LIMITS } from "../../../shared/fieldLimits.js";
 
 export const issueCertificateSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, "Participant name must be at least 2 characters.")
-    .max(80, "Participant name cannot exceed 80 characters."),
+    .min(
+      FIELD_LIMITS.certificateNameMin,
+      `Enter a name of at least ${FIELD_LIMITS.certificateNameMin} characters.`
+    )
+    .max(
+      FIELD_LIMITS.certificateNameMax,
+      `Keep the certificate name under ${FIELD_LIMITS.certificateNameMax} characters.`
+    ),
   lanternId: z.enum(["hope", "kindness", "community", "gratitude", "courage", "care"]),
   role: z.enum(["donor", "volunteer", "ngo"]).optional(),
 });

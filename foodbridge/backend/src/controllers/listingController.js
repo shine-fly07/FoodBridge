@@ -1,23 +1,63 @@
 import { z } from "zod";
 import { pool } from "../config/db.js";
 import { AppError } from "../middleware/errors.js";
+import { FIELD_LIMITS, buildShortAddressLabel } from "../../../shared/fieldLimits.js";
 
 // Canonical environmental conversion constants (FAO-derived)
 const KG_PER_MEAL = 0.40;
 const CO2E_PER_KG_WASTE = 2.50;
 
 export const createListingSchema = z.object({
-  title: z.string().trim().min(3, "Title must be at least 3 characters").max(80),
-  meals: z.coerce.number().int().min(1, "Meals must be an integer >= 1"),
-  pickupAddress: z.string().trim().min(5, "Pickup address is required").max(160),
+  title: z
+    .string()
+    .trim()
+    .min(
+      FIELD_LIMITS.listingTitleMin,
+      `Enter a description of at least ${FIELD_LIMITS.listingTitleMin} characters.`
+    )
+    .max(
+      FIELD_LIMITS.listingTitleMax,
+      `Keep the description under ${FIELD_LIMITS.listingTitleMax} characters.`
+    ),
+  meals: z.coerce.number().int("Enter a whole number of portions.").min(1, "Enter at least 1 portion."),
+  pickupAddress: z
+    .string()
+    .trim()
+    .min(
+      FIELD_LIMITS.listingAddressMin,
+      `Enter a pickup address of at least ${FIELD_LIMITS.listingAddressMin} characters.`
+    )
+    .max(
+      FIELD_LIMITS.listingAddressMax,
+      `Keep the pickup address under ${FIELD_LIMITS.listingAddressMax} characters.`
+    ),
   pickupLatitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   pickupLongitude: z.coerce.number().min(-180).max(180).optional().nullable(),
-  notes: z.string().trim().max(500).optional().nullable(),
-  expiresInMinutes: z.coerce.number().int().min(15, "Expiry must be at least 15 minutes").max(1440, "Expiry cannot exceed 24 hours"),
+  notes: z
+    .string()
+    .trim()
+    .max(FIELD_LIMITS.listingNotesMax, `Keep notes under ${FIELD_LIMITS.listingNotesMax} characters.`)
+    .optional()
+    .nullable(),
+  expiresInMinutes: z.coerce
+    .number()
+    .int("Choose a valid holding window.")
+    .min(FIELD_LIMITS.listingExpiresMin, "Set a holding window of at least 15 minutes.")
+    .max(FIELD_LIMITS.listingExpiresMax, "Holding window cannot exceed 24 hours."),
 });
 
 export const acceptNgoSchema = z.object({
-  dropoffAddress: z.string().trim().min(2, "Drop-off address is required").max(160),
+  dropoffAddress: z
+    .string()
+    .trim()
+    .min(
+      FIELD_LIMITS.dropoffAddressMin,
+      `Enter a drop-off address of at least ${FIELD_LIMITS.dropoffAddressMin} characters.`
+    )
+    .max(
+      FIELD_LIMITS.dropoffAddressMax,
+      `Keep the drop-off address under ${FIELD_LIMITS.dropoffAddressMax} characters.`
+    ),
   dropoffLatitude: z.coerce.number().min(-90).max(90).optional().nullable(),
   dropoffLongitude: z.coerce.number().min(-180).max(180).optional().nullable(),
 });
@@ -36,7 +76,9 @@ function formatListingRow(r, now = Date.now()) {
     title: r.title,
     meals: Number(r.meals),
     pickupAddress: r.pickup_address,
+    pickupShortLabel: r.pickup_short_label || buildShortAddressLabel(r.pickup_address),
     dropoffAddress: r.dropoff_address || null,
+    dropoffShortLabel: r.dropoff_short_label || (r.dropoff_address ? buildShortAddressLabel(r.dropoff_address) : null),
     pickupLatitude: r.pickup_latitude != null ? Number(r.pickup_latitude) : null,
     pickupLongitude: r.pickup_longitude != null ? Number(r.pickup_longitude) : null,
     dropoffLatitude: r.dropoff_latitude != null ? Number(r.dropoff_latitude) : null,
@@ -147,15 +189,17 @@ export async function createListing(req, res, next) {
 
   try {
     const mins = Number(expiresInMinutes);
+    const pickupShortLabel = buildShortAddressLabel(pickupAddress);
     const { rows } = await pool.query(
-      `INSERT INTO listings (donor_id, title, meals, pickup_address, notes, expires_at, pickup_latitude, pickup_longitude)
-       VALUES ($1, $2, $3, $4, $5, now() + make_interval(mins => $6::int), $7, $8)
+      `INSERT INTO listings (donor_id, title, meals, pickup_address, pickup_short_label, notes, expires_at, pickup_latitude, pickup_longitude)
+       VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(mins => $7::int), $8, $9)
        RETURNING *`,
       [
         req.user.id,
         title,
         meals,
         pickupAddress,
+        pickupShortLabel,
         notes || null,
         mins,
         pickupLatitude ?? null,
@@ -178,13 +222,14 @@ export async function acceptNgoListing(req, res, next) {
   const { dropoffAddress, dropoffLatitude, dropoffLongitude } = req.body || {};
 
   try {
+    const dropoffShortLabel = buildShortAddressLabel(dropoffAddress);
     const { rowCount } = await pool.query(
       `UPDATE listings
-       SET status = 'accepted', ngo_id = $2, dropoff_address = $3,
-           dropoff_latitude = $4, dropoff_longitude = $5, accepted_at = now(), updated_at = now()
+       SET status = 'accepted', ngo_id = $2, dropoff_address = $3, dropoff_short_label = $4,
+           dropoff_latitude = $5, dropoff_longitude = $6, accepted_at = now(), updated_at = now()
        WHERE id = $1 AND status = 'available' AND expires_at > now()
        RETURNING *`,
-      [listingId, req.user.id, dropoffAddress, dropoffLatitude ?? null, dropoffLongitude ?? null]
+      [listingId, req.user.id, dropoffAddress, dropoffShortLabel, dropoffLatitude ?? null, dropoffLongitude ?? null]
     );
 
     if (rowCount === 0) {

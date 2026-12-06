@@ -10,6 +10,8 @@ import { DeliveryMapModal } from "../components/map/DeliveryMapModal";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../components/ui/Toast";
 import { notifyVolunteersForListing, reverseGeocodeCoords } from "../services/api";
+import { extractFieldErrors } from "../services/adapters";
+import { FIELD_LIMITS } from "../../../shared/fieldLimits";
 
 export function NgoView({ listings, loading = false, onAction }) {
   const { currentUser, isAuthenticated, activeRole, setActiveRole, openAuthModal } = useAuth();
@@ -78,21 +80,31 @@ export function NgoView({ listings, loading = false, onAction }) {
   const handleConfirmAccept = async (e) => {
     e.preventDefault();
     if (!acceptingListing) return;
-    if (!dropoffAddress.trim() || dropoffAddress.trim().length < 3) {
-      setDropoffError("Enter a valid shelter drop-off address before confirming.");
+    const trimmed = dropoffAddress.trim();
+    if (!trimmed || trimmed.length < FIELD_LIMITS.dropoffAddressMin) {
+      setDropoffError(`Enter a shelter drop-off address of at least ${FIELD_LIMITS.dropoffAddressMin} characters.`);
+      return;
+    }
+    if (trimmed.length > FIELD_LIMITS.dropoffAddressMax) {
+      setDropoffError(`Keep the drop-off address under ${FIELD_LIMITS.dropoffAddressMax} characters.`);
       return;
     }
     setDropoffError("");
     setSubmittingAccept(true);
     try {
       await onAction(acceptingListing.id, "accept-ngo", {
-        dropoffAddress: dropoffAddress.trim(),
+        dropoffAddress: trimmed,
         dropoffLatitude: dropoffLatitude ? Number(dropoffLatitude) : null,
         dropoffLongitude: dropoffLongitude ? Number(dropoffLongitude) : null,
         ngoOrg: currentUser?.org || currentUser?.name || "Community Shelter",
       });
       setAcceptingListing(null);
       setTab("incoming");
+    } catch (err) {
+      const apiFields = extractFieldErrors(err);
+      if (apiFields.dropoffAddress) {
+        setDropoffError(apiFields.dropoffAddress);
+      }
     } finally {
       setSubmittingAccept(false);
     }
@@ -305,6 +317,9 @@ export function NgoView({ listings, loading = false, onAction }) {
                 label="Shelter drop-off address"
                 placeholder="e.g. Hope Shelter Kitchen, Main Gate"
                 value={dropoffAddress}
+                maxLength={FIELD_LIMITS.dropoffAddressMax}
+                showCounter
+                error={dropoffError}
                 onChange={(e) => {
                   setDropoffAddress(e.target.value);
                   if (dropoffError) setDropoffError("");
