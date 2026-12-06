@@ -14,30 +14,6 @@ Dining halls, campus canteens, restaurants, and caterers frequently discard edib
 
 ---
 
-## Screenshots
-
-| Light theme — desktop (`1440px`) | Dark theme — desktop (`1440px`) |
-| :---: | :---: |
-| ![FoodBridge light desktop](docs/screenshots/home-light-desktop.png) | ![FoodBridge dark desktop](docs/screenshots/home-dark-desktop.png) |
-
-| Light theme — mobile (`390px`) | Dark theme — mobile (`390px`) |
-| :---: | :---: |
-| ![FoodBridge light mobile](docs/screenshots/home-light-mobile.png) | ![FoodBridge dark mobile](docs/screenshots/home-dark-mobile.png) |
-
-| Donor hub (`/donate`, light) | Courier dispatch board (`/courier`, dark) |
-| :---: | :---: |
-| ![Donor hub](docs/screenshots/donate-light-desktop.png) | ![Courier dispatch board](docs/screenshots/courier-dark-desktop.png) |
-
-| Shelter hub (`/ngo`, light) | Impact ledger (`/impact`, dark) |
-| :---: | :---: |
-| ![Shelter hub](docs/screenshots/ngo-light-desktop.png) | ![Impact ledger](docs/screenshots/impact-dark-desktop.png) |
-
-| Light your lantern (`/#light-your-lantern`, light) |
-| :---: |
-| ![Light your lantern](docs/screenshots/lantern-light-desktop.png) |
-
----
-
 ## Key features
 
 - **Role-based rescue workflow (`/donate`, `/courier`, `/ngo`)**
