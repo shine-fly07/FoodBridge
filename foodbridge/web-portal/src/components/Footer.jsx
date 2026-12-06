@@ -136,14 +136,16 @@ export function Footer() {
               <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>hello@foodbridge.org</span>
             </a>
-            <div className="pt-2 space-y-1">
+            <div className="pt-2 space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text)]">
                 <Users className="w-3.5 h-3.5 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
-                <span>Built by the FoodBridge team</span>
+                <span>Contributors</span>
               </div>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Saanvi Gupta, Ishika Kalawatiya, mjgangothri
-              </p>
+              <ul className="space-y-1 text-xs text-[var(--text-secondary)]">
+                <li>mjgangothri: Backend (Express API, PostgreSQL, authentication)</li>
+                <li>Saanvi Gupta: [role to confirm]</li>
+                <li>Ishika Kalawatiya: [role to confirm]</li>
+              </ul>
             </div>
           </div>
         </div>

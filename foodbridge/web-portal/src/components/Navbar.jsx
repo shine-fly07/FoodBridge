@@ -29,8 +29,6 @@ export function Navbar({
   onLogout,
   onRefresh,
   activeListingsCount = 0,
-  isDemoMode = false,
-  healthInfo = null,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -90,12 +88,6 @@ export function Navbar({
     { key: "ngo", label: "NGO or shelter", desc: "Confirm meal receipt" },
   ];
 
-  const badgeText = healthInfo?.version
-    ? `v${healthInfo.version} ${isDemoMode ? "Demo" : healthInfo.mode === "demo" ? "Demo" : "Live"}`
-    : isDemoMode
-    ? "Demo data"
-    : null;
-
   return (
     <>
       <a
@@ -108,7 +100,7 @@ export function Navbar({
       <header className="sticky top-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-b border-[var(--border)]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <Link to="/" className="flex items-center shrink-0 rounded-[8px]" aria-label="FoodBridge homepage">
-            <Logo className="w-9 h-9" showText={true} badgeText={badgeText} />
+            <Logo className="w-9 h-9" showText={true} />
           </Link>
 
           <div className="flex items-center gap-2">
@@ -123,15 +115,6 @@ export function Navbar({
               <span className="w-2 h-2 rounded-full bg-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
               <span>{activeListingsCount} active listings</span>
             </Link>
-
-            {isDemoMode && (
-              <span
-                title="Operating with demo fallback data"
-                className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-[8px] text-xs font-semibold bg-[var(--accent)] text-[var(--accent-text)]"
-              >
-                Demo data
-              </span>
-            )}
 
             {onRefresh && (
               <button

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { AlertCircle, X } from "lucide-react";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
 import { AuthModal } from "./components/AuthModal";
@@ -67,15 +68,18 @@ function MainAppContent() {
   } = useListings();
   const toast = useToast();
 
-  const [isDemoMode, setIsDemoMode] = useState(false);
-  const [healthInfo, setHealthInfo] = useState(null);
+  const [apiUnreachable, setApiUnreachable] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+
+  const dataRoutes = new Set(["/", "/donate", "/courier", "/ngo", "/impact"]);
+  const needsData = dataRoutes.has(location.pathname);
 
   useEffect(() => {
     checkBackendHealth().then((info) => {
-      if (info) setHealthInfo(info);
+      setApiUnreachable(!info);
     });
     return subscribeDemoMode((active) => {
-      setIsDemoMode(active);
+      if (active) setApiUnreachable(true);
     });
   }, []);
 
@@ -135,9 +139,29 @@ function MainAppContent() {
         onLogout={logout}
         onRefresh={refresh}
         activeListingsCount={availableListings.length}
-        isDemoMode={isDemoMode}
-        healthInfo={healthInfo}
       />
+
+      {apiUnreachable && !noticeDismissed && needsData && (
+        <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-[8px] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-xs text-[var(--status-warning-text)]"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>API server is unreachable. Live listings and database updates may be unavailable until reconnected.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNoticeDismissed(true)}
+              aria-label="Dismiss API status notice"
+              className="p-1 rounded-[6px] hover:bg-[var(--surface)]/40 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <main id="main-content" className="flex-1 pb-12">
         <div key={location.pathname} className="page-enter">

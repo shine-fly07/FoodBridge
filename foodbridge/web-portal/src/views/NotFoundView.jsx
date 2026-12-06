@@ -1,13 +1,14 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Home, Truck, AlertCircle } from "lucide-react";
+import { Home, Truck } from "lucide-react";
 import { Button } from "../components/ui/Button";
+import { Logo } from "../components/Logo";
 
 export function NotFoundView() {
   return (
     <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-6">
-      <div className="w-16 h-16 rounded-[12px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] flex items-center justify-center mx-auto border border-[var(--border)]">
-        <AlertCircle className="w-8 h-8" aria-hidden="true" />
+      <div className="flex justify-center">
+        <Logo className="w-16 h-16" showText={false} />
       </div>
 
       <div className="space-y-3">
