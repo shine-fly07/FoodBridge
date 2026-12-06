@@ -199,7 +199,7 @@ textarea {
   box-shadow: var(--shadow-subtle) !important;
 }
 
-/* Subtle page transition */
+/* Subtle page transition & hero lantern bob */
 @keyframes pageFadeIn {
   from {
     opacity: 0.92;
@@ -213,8 +213,49 @@ textarea {
   animation: pageFadeIn 180ms ease-out forwards;
 }
 
+@keyframes fbLanternBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.fb-hero-lantern {
+  animation: fbLanternBob 3s ease-in-out infinite;
+}
+
+.fb-hero-wrapper {
+  height: 220vh;
+}
+
+@media (max-width: 640px) {
+  .fb-hero-wrapper {
+    height: 160vh;
+  }
+}
+
+.fb-reveal {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 450ms ease, transform 450ms ease;
+}
+
+.fb-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .page-enter {
+  .page-enter,
+  .fb-hero-lantern {
     animation: none !important;
+  }
+  .fb-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }
