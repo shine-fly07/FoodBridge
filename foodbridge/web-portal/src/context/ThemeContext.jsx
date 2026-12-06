@@ -3,14 +3,21 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 const ThemeContext = createContext(null);
 const THEME_STORAGE_KEY = "fb_theme";
 
+function resolveInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "dark" || saved === "light") {
+      return saved;
+    }
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)")?.matches) {
+      return "dark";
+    }
+  } catch (_e) {}
+  return "light";
+}
+
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => {
-    try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === "dark" || saved === "light") return saved;
-    } catch (_e) {}
-    return "light";
-  });
+  const [theme, setTheme] = useState(resolveInitialTheme);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
