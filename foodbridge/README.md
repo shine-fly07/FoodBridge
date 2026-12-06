@@ -1,77 +1,78 @@
-# FoodBridge: Surplus Food to Nearby People
+# FoodBridge
 
-**SDG 2 (Zero Hunger) and SDG 12 (Responsible Consumption & Production)**
+**Turn surplus dining-hall and restaurant meals into verified community deliveries before food-safety countdowns expire.**
 
-Restaurants, college canteens, hostels, and catered events often have safe, edible surplus while communities nearby need food. FoodBridge connects them in real time through an integrated React SPA before food safety countdowns lapse.
-
----
-
-## Unified Rescue Pipeline
-
-```
-Donor Posts Surplus (e.g. 50 meals) ➔ Volunteer Courier Claims ➔ Courier Collects at Dock ➔ Shelter Hub Distributes
-[ Available ]                    ➔ [ Claimed ]             ➔ [ Collected ]             ➔ [ Distributed ]
-```
-
-* **Live Expiry Countdown**:
-  * 🟢 **2+ hours remaining**: Standard safe window.
-  * 🟡 **1 to 2 hours remaining**: Urgent pickup window.
-  * 🔴 **Under 1 hour remaining**: Critical window (priority dispatch).
-  * Expired unclaimed listings automatically clear from the board.
-
-* **Quantified Community Impact**:
-  * Live tracking of verified meals diverted, organic food waste averted (`0.40 kg/meal`), and equivalent greenhouse gas emissions avoided (`2.50 kg CO2e/kg waste`).
+Live Reference Demo: <https://foodbridge-tan-beta.vercel.app/>
 
 ---
 
-## Role Pathways
+## The Problem FoodBridge Solves
 
-| Role | Route | Description |
-|------|-------|-------------|
-| **Landing** | `/` | Mission, problem statement, live workflow simulator, four action pathways, and impact preview |
-| **Donor / Canteen** | `/donate` | Post surplus food listings with portions, pickup dock address, and safe expiry window |
-| **Volunteer Courier** | `/courier` | View urgent campus listings, claim pickups, and mark food collected |
-| **NGO Shelter Hub** | `/ngo` | View incoming deliveries, confirm receipt, and log distributed portions |
-| **Unified Portal** | `/portal`, `/portal/:role` | Multi-role command center with search, status filters, and live stats |
-| **Impact & Audits** | `/impact` | Monthly progress trajectory, carbon calculations, and verified physical audit ledger |
-| **Side Game** | `/game` | Launch 2D Food Rescue Runner (Phaser mini-game on port 5173) |
+Every evening, university dining halls, campus canteens, restaurants, and caterers discard edible surplus food because coordinating pickup logistics takes too long—while nearby shelters and food-insecure households face empty shelves.
+
+FoodBridge connects **food providers**, **student volunteer couriers**, and **community NGO shelters** in one real-time coordination pipeline with live safety countdowns, atomic pickup claiming, interactive map routing, and audited impact tracking (supporting UN SDG 2 & SDG 12).
+
+---
+
+## Screenshots
+
+| Landing Hero & Live Rescue Flow | Dark Mode |
+| :---: | :---: |
+| ![FoodBridge Hero Desktop](docs/screenshots/home-desktop.png) | ![FoodBridge Dark Mode](docs/screenshots/home-dark-desktop.png) |
+
+| Donor / Canteen Hub (`/donate`) | Delivery Partner Dispatch Board (`/courier`) |
+| :---: | :---: |
+| ![Donor Hub](docs/screenshots/donate-desktop.png) | ![Courier Dispatch Board](docs/screenshots/courier-desktop.png) |
+
+| NGO Shelter Hub (`/ngo`) | Quantified Impact & Audits (`/impact`) |
+| :---: | :---: |
+| ![NGO Shelter Hub](docs/screenshots/ngo-desktop.png) | ![Impact Dashboard](docs/screenshots/impact-desktop.png) |
+
+| Light Your Lantern (`/#light-your-lantern`) | Responsive Mobile View |
+| :---: | :---: |
+| ![Light Your Lantern](docs/screenshots/lantern-desktop.png) | ![Mobile Landing](docs/screenshots/home-mobile.png) |
+
+---
+
+## Key Features & Stack
+
+- **Frontend (`web-portal/`)**: React 19, Vite 5, Tailwind CSS v4, React Router v7, Leaflet 1.9 + OpenStreetMap (`CoordinatePicker`, `DeliveryMapModal`), custom SVG lanterns + HTML5 Canvas PNG E-Certificates/E-Badges, Light/Dark themes.
+- **Backend (`backend/`)**: Node.js ESM, Express 4, Zod v4, PostgreSQL (`pg`) + versioned SQL migrations + `DEMO_MODE` in-memory fallback, JWT + `bcryptjs`, Helmet, env-driven CORS, and rate limiting on general/auth/`/api/map/*` routes.
+- **Tests**: 17 backend Supertest API & security tests (`npm run test:backend`) + 8 frontend adapter & JWT session tests (`npm run test:frontend`).
 
 ---
 
 ## Quick Start
 
-### 1. Install Dependencies
 ```bash
-# In project root:
+# Inside foodbridge/
+cp .env.example .env
+cp backend/.env.example backend/.env
+cp web-portal/.env.example web-portal/.env
+
 npm --prefix backend install
 npm --prefix web-portal install
+
+# Set DEMO_MODE=true in .env to run without PostgreSQL, or run migrations for Postgres:
+# npm run db:setup && npm run db:seed
+
+npm run dev:backend   # http://localhost:4000
+npm run dev:portal    # http://localhost:5174
 ```
 
-### 2. Configure Environment
+Run verification:
 ```bash
-cp .env.example .env
+npm run test:frontend
+npm run test:backend
+npm run build
 ```
 
-### 3. Start Development Servers
-```bash
-# Run both Backend API (:4000) and Web Portal (:5174):
-npm run dev:all
-
-# Or run separately:
-npm run dev:backend   # Express API listening on :4000
-npm run dev:portal    # Vite React SPA on http://localhost:5174
-```
-
-### 4. Build for Production
-```bash
-npm run build         # Builds web-portal to dist/ with Vite
-```
+For production deployment instructions (Vercel + Render/Railway + PostgreSQL), see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ---
 
-## Architecture & Technology Stack
+## Contributors
 
-* **Frontend**: `web-portal/` — Vite 5 + React 19 + Tailwind 4 + Lucide React + React Router v7. Single SPA entry at `web-portal/index.html`.
-* **Design System**: Warm Earth & Harvest palette (Cream `#FFF8EC`, Leaf Green `#2F5D3A`, Mango `#F2B33D`, Tomato `#E8643C`) with `Fraunces` display serif and `Quicksand` / `Inter` body sans.
-* **Backend**: `backend/` — Node.js Express REST API on `:4000` with PostgreSQL connection and graceful memory-store fallback when local database is offline.
-* **Authentication**: Simulated role context via `x-user-id` header (`1` for donor, `2` for volunteer, `3` for ngo).
+- **Saanvi Gupta**
+- **Ishika Kalawatiya**
+- **mjgangothri**
