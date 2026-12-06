@@ -4,120 +4,118 @@
 
 # FoodBridge
 
-**Turn surplus dining-hall and restaurant meals into verified community deliveries before food-safety countdowns expire.**
-
-[![Frontend](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite%205-7b1935)](foodbridge/web-portal)
-[![Backend](https://img.shields.io/badge/Backend-Express%20%2B%20PostgreSQL-22070f)](foodbridge/backend)
-[![Safety](https://img.shields.io/badge/Auth-JWT%20%2B%20Zod%20%2B%20Helmet-b57e26)](foodbridge/backend/src/server.js)
-
-Live Reference Demo: <https://foodbridge-tan-beta.vercel.app/>
+**Redirect surplus dining-hall and restaurant meals to volunteer couriers and local shelters before food-safety countdowns expire.**
 
 ---
 
-## The Problem FoodBridge Solves
+## The problem it solves
 
-Every evening, university dining halls, campus canteens, restaurants, and caterers discard edible surplus food because coordinating pickup logistics takes too long—while nearby shelters and food-insecure households face empty shelves. Manual spreadsheets and group chats break down under tight food-safety windows.
-
-FoodBridge connects **food providers**, **volunteer couriers**, and **community shelters** in one real-time coordination pipeline with live safety countdowns, atomic pickup claiming, interactive map routing, and audited impact tracking supporting UN SDG 2 (Zero Hunger) and UN SDG 12 (Responsible Consumption).
+Dining halls, campus canteens, restaurants, and caterers frequently discard edible surplus food because manual coordination via calls or chat takes too long—while nearby shelters need dependable meals. FoodBridge connects donors, volunteer couriers, and community shelters in a single workflow with real-time safety countdowns, atomic pickup claiming, interactive map pins, and an auditable impact ledger supporting UN SDG 2 (Zero Hunger) and UN SDG 12 (Responsible Consumption).
 
 ---
 
 ## Screenshots
 
-| Light Theme — Desktop (`1440px`) | Dark Theme — Desktop (`1440px`) |
+| Light theme — desktop (`1440px`) | Dark theme — desktop (`1440px`) |
 | :---: | :---: |
-| ![FoodBridge Light Desktop](docs/screenshots/home-light-desktop.png) | ![FoodBridge Dark Desktop](docs/screenshots/home-dark-desktop.png) |
+| ![FoodBridge light desktop](docs/screenshots/home-light-desktop.png) | ![FoodBridge dark desktop](docs/screenshots/home-dark-desktop.png) |
 
-| Light Theme — Mobile (`390px`) | Dark Theme — Mobile (`390px`) |
+| Light theme — mobile (`390px`) | Dark theme — mobile (`390px`) |
 | :---: | :---: |
-| ![FoodBridge Light Mobile](docs/screenshots/home-light-mobile.png) | ![FoodBridge Dark Mobile](docs/screenshots/home-dark-mobile.png) |
+| ![FoodBridge light mobile](docs/screenshots/home-light-mobile.png) | ![FoodBridge dark mobile](docs/screenshots/home-dark-mobile.png) |
 
-| Donor / Canteen Hub (`/donate`, Light) | Courier Dispatch Board (`/courier`, Dark) |
+| Donor hub (`/donate`, light) | Courier dispatch board (`/courier`, dark) |
 | :---: | :---: |
-| ![Donor Hub](docs/screenshots/donate-light-desktop.png) | ![Courier Dispatch Board](docs/screenshots/courier-dark-desktop.png) |
+| ![Donor hub](docs/screenshots/donate-light-desktop.png) | ![Courier dispatch board](docs/screenshots/courier-dark-desktop.png) |
 
-| NGO Shelter Hub (`/ngo`, Light) | Quantified Impact & Audits (`/impact`, Dark) |
+| Shelter hub (`/ngo`, light) | Impact ledger (`/impact`, dark) |
 | :---: | :---: |
-| ![NGO Shelter Hub](docs/screenshots/ngo-light-desktop.png) | ![Impact Ledger](docs/screenshots/impact-dark-desktop.png) |
+| ![Shelter hub](docs/screenshots/ngo-light-desktop.png) | ![Impact ledger](docs/screenshots/impact-dark-desktop.png) |
 
-| Light Your Lantern (`/#light-your-lantern`, Light) |
+| Light your lantern (`/#light-your-lantern`, light) |
 | :---: |
-| ![Light Your Lantern](docs/screenshots/lantern-light-desktop.png) |
+| ![Light your lantern](docs/screenshots/lantern-light-desktop.png) |
 
 ---
 
-## Key Features
+## Key features
 
-- **Role-Based Rescue Pipeline (`/donate`, `/courier`, `/ngo`)**
-  - **Donors / Canteens**: Publish surplus portions with holding-window presets (45 min to 8 hours), packaging notes, interactive Leaflet map pins, shared validation bounds (`shared/fieldLimits.js`), and concise short address labels (`<= 80` chars) generated from full geocoded addresses (`<= 300` chars).
-  - **NGOs / Shelters**: Accept available donations, lock shelter drop-off coordinates, alert nearby couriers, and confirm final receipt.
-  - **Volunteer Couriers**: Claim open or NGO-accepted batches (guarded by atomic SQL updates against double-claims), update pickup arrival -> collection -> transit -> drop-off -> delivery milestones, and view interactive route maps.
-- **Live Safety Countdowns & Automatic Expiry Sweeper**
-  - Status badges always pair icons and text labels (`Safe`, `Urgent`, `Critical`, `Expired`) alongside a 60-second backend background expiry sweeper.
-- **Interactive Maps & Compliant Geocoding**
-  - Leaflet + OpenStreetMap (`CoordinatePicker`, `DeliveryMapModal`) with client debounce, >= 1 req/sec Nominatim throttling + bounded cache (`/api/map/reverse`, `/api/map/geocode`), theme-aware markers/popups, and visible OpenStreetMap attribution.
-- **Quantified Impact & Community Audits (`/impact`)**
-  - Tracks verified meals rescued, landfill waste averted (`0.40 kg/meal`), and greenhouse gas offset (`2.50 kg CO2e/kg`) alongside monthly recovery trajectories and physical canteen audit logs.
-- **Light Your Lantern Recognition (`/#light-your-lantern`)**
-  - Verified Donors, Volunteers, and NGOs can claim downloadable HTML5 Canvas PNG E-Certificates and E-Badges backed by `POST /api/certificates` and `GET /api/certificates/:id`.
-- **Dual Database & Adaptive Theme System**
-  - Runs against real **PostgreSQL** (`DEMO_MODE=false`) or an in-memory `DEMO_MODE=true` store for local demos; defaults to Light or Dark automatically from `prefers-color-scheme` while persisting manual theme toggles.
-- **Security Hardening**
-  - Helmet headers, env-driven CORS allowlist, 256 KB JSON body limit, per-route rate limits (API, auth, `/api/map/*`), Zod v4 field validation, JWT + `bcryptjs` auth, and strict owner/role authorization on pipeline transitions.
+- **Role-based rescue workflow (`/donate`, `/courier`, `/ngo`)**
+  - **Donors / canteens**: Publish batches with portion counts, holding-window presets (45 minutes to 8 hours), packaging notes, GPS or Leaflet map pins, live character counters, and inline field validation backed by shared limits in [fieldLimits.js](foodbridge/shared/fieldLimits.js). Full geocoded addresses (up to 300 characters) are paired with concise 80-character short labels for listing cards.
+  - **Shelters / NGOs**: Accept open donations, pin shelter drop-off locations, broadcast volunteer alerts, and confirm final receipt.
+  - **Volunteer couriers**: Claim open or shelter-accepted batches via atomic SQL updates (preventing concurrent double-claims) and log arrival at pickup, collection, transit, drop-off arrival, and delivery completion.
+- **Safety countdowns and automatic expiry sweeper**
+  - Every batch displays a live icon-and-text status pill (`Safe`, `Urgent`, `Critical`, or `Expired`), backed by a 60-second backend expiry sweeper.
+- **Interactive mapping and compliant Nominatim geocoding**
+  - Leaflet and OpenStreetMap pickers and route maps (`CoordinatePicker`, `DeliveryMapModal`) use theme CSS variables, client-side debouncing, visible OpenStreetMap attribution, and a backend Nominatim proxy (`/api/map/reverse`, `/api/map/geocode`) with a 1-second request throttle and bounded cache.
+- **Quantified impact and community audits (`/impact`)**
+  - Computes verified meals rescued, landfill waste averted (`0.40 kg` per meal), greenhouse gas offset (`2.50 kg CO2e` per kg), monthly recovery summaries, and physical canteen weigh-in audits (`/api/audits/bulk`, `/api/audits/summary`).
+- **Light your lantern recognition (`/#light-your-lantern`)**
+  - Eligible signed-in donors, couriers, and shelters can issue recognition records (`POST /api/certificates`, `GET /api/certificates/:id`) and download theme-styled HTML5 Canvas PNG certificates and badges.
+- **Adaptive light and dark themes**
+  - Follows system `prefers-color-scheme` by default while persisting manual theme toggles in `localStorage`.
+- **Dual storage and API hardening**
+  - Runs against PostgreSQL via `pg` or switches to an in-memory fallback when `DEMO_MODE=true` (blocked in `NODE_ENV=production`). Protected by Helmet, env-driven CORS allowlists, a 256 KB JSON limit, route rate limiters, Zod v4 validation, JWT authentication, and owner/role checks.
 
 ---
 
-## Tech Stack
+## Tech stack
 
 | Layer | Technologies |
 | :--- | :--- |
 | **Frontend** | React 19, Vite 5, Tailwind CSS v4, React Router v7, Leaflet 1.9, Lucide React |
-| **Backend API** | Node.js (ESM), Express 4, Zod v4, JSON Web Tokens (`jsonwebtoken`), `bcryptjs`, `helmet`, `cors`, `express-rate-limit` |
-| **Shared** | `foodbridge/shared/fieldLimits.js` (canonical field bounds & short address label helper) |
-| **Database** | PostgreSQL (`pg`), SQL migrations (`001` – `004`), `DEMO_MODE` in-memory fallback |
-| **Testing** | Node native test runner (`node --test`), Supertest (18 backend API/security tests + 8 frontend adapter/auth tests) |
-| **Deployment** | Vercel (SPA frontend via `web-portal/vercel.json`), Render / Railway (Express API), Neon / Supabase / Render (PostgreSQL) |
+| **Backend API** | Node.js (ESM), Express 4, Zod v4, `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit` |
+| **Shared** | ESM shared validation constants and address short-label helper ([fieldLimits.js](foodbridge/shared/fieldLimits.js)) |
+| **Database** | PostgreSQL (`pg`), SQL migrations (`001`–`004`), optional `DEMO_MODE` in-memory store |
+| **Testing** | Node native test runner (`node --test`), Supertest |
 
 ---
 
-## Architecture Overview
+## Architecture overview
 
 ```text
 FoodBridge/
 ├── foodbridge/
 │   ├── shared/
-│   │   └── fieldLimits.js       # Shared max lengths & buildShortAddressLabel()
-│   ├── web-portal/              # React 19 + Vite SPA (Vercel Root Directory)
-│   │   ├── public/              # logo-mark.svg, favicon.svg, 32px/180px PNGs, og-image.png
+│   │   └── fieldLimits.js        # Shared validation bounds and short address label builder
+│   ├── web-portal/               # React 19 + Vite SPA (Vercel root directory)
+│   │   ├── public/               # logo-mark.svg, favicon.svg, PNG icons, og-image.png
 │   │   ├── src/
-│   │   │   ├── components/      # Navbar, Footer, Logo, CoordinatePicker, DeliveryMapModal, AuthModal
-│   │   │   ├── views/           # LandingView, DonateView, CourierView, NgoView, ImpactView, NotFoundView
-│   │   │   ├── context/         # AuthContext (JWT), ThemeContext (system preference + toggle)
-│   │   │   └── services/        # api.js, adapters.js (extractFieldErrors + camel/snake normalization)
-│   │   ├── test/                # Frontend unit tests
-│   │   └── vercel.json          # SPA rewrites for /donate, /courier, /ngo, /impact
-│   ├── backend/                 # Express REST API (deployed to Render / Railway)
-│   │   ├── database/            # SQL migrations (001..004), migrate.js, dev-only seed.js
+│   │   │   ├── components/       # Navbar, Footer, Logo, AuthModal, DonorForm, ListingCard, maps, ui/
+│   │   │   ├── context/          # AuthContext (JWT), ThemeContext
+│   │   │   ├── hooks/            # useListings, useCountdown
+│   │   │   ├── services/         # api.js, adapters.js, authSession.js
+│   │   │   ├── styles/           # tokens.css
+│   │   │   └── views/            # LandingView, DonateView, CourierView, NgoView, ImpactView, NotFoundView
+│   │   ├── test/                 # Frontend unit tests (adapters & auth session)
+│   │   └── vercel.json           # SPA rewrite rules
+│   ├── backend/                  # Express API (Render / Railway root directory)
+│   │   ├── database/
+│   │   │   ├── migrations/       # 001_baseline.sql .. 004_address_limits_and_short_labels.sql
+│   │   │   ├── migrate.js        # Schema migration runner
+│   │   │   ├── schema.sql        # Canonical PostgreSQL schema
+│   │   │   └── seed.js           # Development-only demo seed script
 │   │   ├── src/
-│   │   │   ├── config/          # env.js (production secret guards), db.js (pg Pool + DEMO_MODE fallback)
-│   │   │   ├── controllers/     # user, listing, map, certificate, impact, audit, score controllers
-│   │   │   ├── middleware/      # auth.js, validation.js (Zod), errors.js
-│   │   │   └── server.js        # Helmet, CORS, rate limiters, expiry sweeper
-│   │   └── test/                # Supertest API, concurrency, auth, and field-limit tests
-│   ├── docs/DEPLOY.md           # Production deployment guide
-│   └── package.json             # Monorepo npm scripts
-└── docs/screenshots/            # Verified Light & Dark desktop/mobile screenshots
+│   │   │   ├── config/           # env.js, db.js
+│   │   │   ├── controllers/      # user, listing, map, certificate, audit, score controllers
+│   │   │   ├── middleware/       # auth.js, errors.js, validation.js
+│   │   │   └── server.js         # Express app, security middleware, routes, expiry sweeper
+│   │   └── test/                 # Backend Supertest API, auth, and security suite
+│   ├── docs/DEPLOY.md            # Deployment instructions
+│   └── package.json              # Root workspace scripts
+└── docs/screenshots/             # Light and dark desktop/mobile screenshots
 ```
 
 ---
 
-## Setup & Run Locally (Tested from a Clean Clone)
+## Setup and run locally
 
 ### Prerequisites
-- **Node.js 20+** (tested on Node 24) and **npm**
-- **PostgreSQL 15+** *(optional if running locally with `DEMO_MODE=true`)*
 
-### 1. Clone & Configure Environment Files
+- **Node.js 20+** and **npm**
+- **PostgreSQL 15+** *(optional if running in demo mode)*
+
+### 1. Clone and create environment files
 
 ```bash
 git clone https://github.com/shine-fly07/FoodBridge.git
@@ -128,76 +126,90 @@ cp backend/.env.example backend/.env
 cp web-portal/.env.example web-portal/.env
 ```
 
-To run locally **without** PostgreSQL (in-memory demo database), set `DEMO_MODE=true` in `foodbridge/.env`.
+Fill in the variables in `.env`, `backend/.env`, and `web-portal/.env` using the templates.
 
-### 2. Install Dependencies
+### 2. Install dependencies
 
 ```bash
 npm --prefix backend install
 npm --prefix web-portal install
 ```
 
-### 3a. Run in Demo Mode (No PostgreSQL Required)
+### 3a. Run in demo mode (without PostgreSQL)
 
-Open two terminals inside `FoodBridge/foodbridge/`:
+Ensure `DEMO_MODE` is enabled in `foodbridge/.env`, then start both processes from `foodbridge/`:
 
-**Terminal 1 — Backend API (`http://localhost:4000`)**
 ```bash
 npm run dev:backend
-```
-
-**Terminal 2 — Frontend Portal (`http://localhost:5174`)**
-```bash
 npm run dev:portal
 ```
 
 ### 3b. Run with PostgreSQL
 
-1. Set `DATABASE_URL` in `foodbridge/.env` (or `foodbridge/backend/.env`) with `DEMO_MODE=false`.
-2. Run schema migrations and optional development seed data:
+1. Configure `DATABASE_URL` and keep `DEMO_MODE` disabled in `foodbridge/.env`.
+2. Apply schema migrations (`001` through `004`) and optionally load development demo records:
    ```bash
    npm run db:setup
    npm run db:seed
    ```
-   > **Note:** `db:setup` runs SQL migrations (`001`–`004`) only; `db:seed` populates demo accounts and refuses to execute when `NODE_ENV=production`.
-3. Start both servers (`npm run dev:backend` and `npm run dev:portal`).
+   `db:setup` runs migrations only; `db:seed` is restricted to non-production environments.
+3. Start the backend and web portal:
+   ```bash
+   npm run dev:backend
+   npm run dev:portal
+   ```
 
-### 4. Run Tests & Production Build
+### 4. Production build
 
 ```bash
-npm run test:frontend
-npm run test:backend
 npm run build
 ```
 
 ---
 
-## Environment Variables
+## Environment variables
 
-### Backend (`foodbridge/backend/.env.example` / `foodbridge/.env.example`)
+Refer to [backend/.env.example](foodbridge/backend/.env.example), [web-portal/.env.example](foodbridge/web-portal/.env.example), and [.env.example](foodbridge/.env.example) for template structure. Names only:
 
-| Variable | Description | Example / Notes |
-| :--- | :--- | :--- |
-| `PORT` | HTTP server port | `4000` |
-| `NODE_ENV` | Runtime environment (`development`, `test`, `production`) | `development` |
-| `DATABASE_URL` | PostgreSQL connection string (required when `DEMO_MODE=false`) | `postgres://postgres:postgres@localhost:5432/foodbridge` |
-| `DEMO_MODE` | Enables in-memory fallback & demo logins locally (forbidden in production) | `false` (`true` for local demo) |
-| `CORS_ORIGIN` | Comma-separated allowed frontend origins | `http://localhost:5173,http://localhost:5174` |
-| `JWT_SECRET` | Secret for signing JWTs (>= 32 chars, non-default required in production) | `<random-32+-char-secret>` |
-| `AUDIT_API_KEY` | API key for `POST /api/audits/bulk` (`x-api-key` header) | `<random-api-key>` |
+### Backend and root runtime
 
-### Web Portal (`foodbridge/web-portal/.env.example`)
+- `PORT`
+- `NODE_ENV`
+- `DATABASE_URL`
+- `DEMO_MODE`
+- `CORS_ORIGIN`
+- `JWT_SECRET`
+- `AUDIT_API_KEY`
+- `TEST_BYPASS_AUTH`
+- `FOODBRIDGE_API_URL`
 
-| Variable | Description | Example / Notes |
-| :--- | :--- | :--- |
-| `VITE_API_URL` | Deployed backend API origin (no trailing slash). Leave empty in Vite dev to use `/api` proxy | `http://localhost:4000` |
+### Web portal
 
-See [foodbridge/docs/DEPLOY.md](foodbridge/docs/DEPLOY.md) for production deployment instructions.
+- `VITE_API_URL`
 
 ---
 
-## Contributors
+## Running tests
 
-- **mjgangothri**: Backend (Express API, PostgreSQL, authentication)
-- **Saanvi Gupta**: [role to confirm]
-- **Ishika Kalawatiya**: [role to confirm]
+From `foodbridge/`:
+
+```bash
+npm run test:frontend
+npm run test:backend
+```
+
+- `test:frontend`: 8 unit tests across 2 suites covering response normalization, `NaN` guards, and JWT session handling.
+- `test:backend`: 18 Supertest API tests covering authentication, role and owner authorization, concurrency claim locking, extended geo-tracked delivery transitions, certificates, map validation, CORS, rate/body limits, production env guards, and shared field length limits.
+
+---
+
+## Deployment
+
+See [foodbridge/docs/DEPLOY.md](foodbridge/docs/DEPLOY.md) for Vercel (`foodbridge/web-portal` root directory), backend service hosting, managed PostgreSQL migration order, and post-deploy verification steps.
+
+---
+
+## What's next
+
+- Execute `db:setup`, `db:seed`, and `test:backend` against a live hosted PostgreSQL instance once `DATABASE_URL` is configured in `backend/.env`.
+- Deploy the backend API, PostgreSQL database, and Vercel web portal following [foodbridge/docs/DEPLOY.md](foodbridge/docs/DEPLOY.md), then verify end-to-end production requests.
