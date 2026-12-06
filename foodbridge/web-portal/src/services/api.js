@@ -183,7 +183,6 @@ export async function apiCall(path, { method = "GET", body, userId } = {}) {
   try {
     const headers = {
       "Content-Type": "application/json",
-      "x-user-id": String(currentUserId),
     };
     if (token && token !== DEMO_OFFLINE_TOKEN) {
       headers["Authorization"] = `Bearer ${token}`;
