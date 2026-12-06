@@ -9,6 +9,14 @@
  */
 
 import { calculateWasteKg, calculateCo2eKg } from "../constants/impact";
+import {
+  adaptListing,
+  adaptListingsResponse,
+  adaptImpactSummary,
+  adaptMonthlyImpact,
+  adaptAuditSummary,
+} from "./adapters";
+import { DEMO_OFFLINE_TOKEN, clearSessionStorage } from "./authSession";
 
 let demoModeListeners = new Set();
 let isDemoModeActive = false;
@@ -147,7 +155,7 @@ function setStoredListings(listings) {
   } catch (_e) {}
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || "";
+const API_BASE = import.meta?.env?.VITE_API_URL || "";
 
 export async function checkBackendHealth() {
   try {
@@ -176,7 +184,7 @@ export async function apiCall(path, { method = "GET", body, userId } = {}) {
       "Content-Type": "application/json",
       "x-user-id": String(currentUserId),
     };
-    if (token) {
+    if (token && token !== DEMO_OFFLINE_TOKEN) {
       headers["Authorization"] = `Bearer ${token}`;
     }
 
@@ -200,8 +208,8 @@ export async function apiCall(path, { method = "GET", body, userId } = {}) {
       err.data = data;
 
       // Handle token expiration or unauthorized sessions
-      if (res.status === 401 && (err.code === "TOKEN_EXPIRED" || err.code === "UNAUTHENTICATED")) {
-        localStorage.removeItem("fb_token");
+      if (res.status === 401 && (err.code === "TOKEN_EXPIRED" || err.code === "UNAUTHENTICATED" || err.code === "INVALID_TOKEN")) {
+        clearSessionStorage(localStorage);
         window.dispatchEvent(new CustomEvent("foodbridge:session-expired", { detail: { message } }));
       }
 
@@ -320,24 +328,38 @@ function handleLocalMockApi(path, method, body, userId) {
 
   // POST /api/users/login
   if (path === "/api/users/login" && method === "POST") {
-    const roleKey = body?.role || "donor";
+    const roleKey = body?.demoRole || body?.role || "donor";
     const seed = SEED_USERS[roleKey] || SEED_USERS.donor;
     return {
-      id: seed.id,
-      name: body?.name || seed.name,
-      role: roleKey,
-      org: body?.org || seed.org,
+      token: DEMO_OFFLINE_TOKEN,
+      user: {
+        id: seed.id,
+        name: body?.name || seed.name,
+        email: body?.email || `${roleKey}@foodbridge.org`,
+        role: roleKey,
+        org: body?.org || seed.org,
+      },
     };
   }
 
-  // POST /api/users
-  if (path === "/api/users" && method === "POST") {
+  // POST /api/users or /api/users/signup
+  if ((path === "/api/users" || path === "/api/users/signup") && method === "POST") {
     return {
-      id: Date.now(),
-      name: body?.name || "New Member",
-      role: body?.role || "donor",
-      org: body?.org || "Community Partner",
+      token: DEMO_OFFLINE_TOKEN,
+      user: {
+        id: Date.now(),
+        name: body?.name || "New Member",
+        email: body?.email || "member@foodbridge.org",
+        role: body?.role || "donor",
+        org: body?.org || "Community Partner",
+      },
     };
+  }
+
+  // GET /api/users/me
+  if (path === "/api/users/me" && method === "GET") {
+    const matched = Object.values(SEED_USERS).find((u) => String(u.id) === String(userId)) || SEED_USERS.donor;
+    return { user: matched };
   }
 
   // GET /api/users
@@ -390,7 +412,8 @@ function handleLocalMockApi(path, method, body, userId) {
 /* -------------------------------------------------------------------------- */
 
 export async function fetchListings() {
-  return apiCall("/api/listings");
+  const res = await apiCall("/api/listings");
+  return adaptListingsResponse(res).listings;
 }
 
 export async function createListing(data, user) {
@@ -402,39 +425,44 @@ export async function createListing(data, user) {
     notes: data.notes || null,
     expiresInMinutes: mins,
   };
-  return apiCall("/api/listings", {
+  const created = await apiCall("/api/listings", {
     method: "POST",
     body: payload,
     userId: user?.id || 1,
   });
+  return adaptListing(created);
 }
 
 export async function claimListing(id, user) {
-  return apiCall(`/api/listings/${id}/claim`, {
+  const updated = await apiCall(`/api/listings/${id}/claim`, {
     method: "POST",
     userId: user?.id || 2,
   });
+  return adaptListing(updated);
 }
 
 export async function collectListing(id, user) {
-  return apiCall(`/api/listings/${id}/collect`, {
+  const updated = await apiCall(`/api/listings/${id}/collect`, {
     method: "POST",
     userId: user?.id || 2,
   });
+  return adaptListing(updated);
 }
 
 export async function distributeListing(id, user) {
-  return apiCall(`/api/listings/${id}/distribute`, {
+  const updated = await apiCall(`/api/listings/${id}/distribute`, {
     method: "POST",
     userId: user?.id || 3,
   });
+  return adaptListing(updated);
 }
 
 export async function cancelListing(id, user) {
-  return apiCall(`/api/listings/${id}/cancel`, {
+  const updated = await apiCall(`/api/listings/${id}/cancel`, {
     method: "POST",
     userId: user?.id || 1,
   });
+  return adaptListing(updated);
 }
 
 export async function loginUser(credentials) {
@@ -445,20 +473,27 @@ export async function loginUser(credentials) {
 }
 
 export async function registerUser(userData) {
-  return apiCall("/api/users", {
+  return apiCall("/api/users/signup", {
     method: "POST",
     body: userData,
   });
 }
 
+export async function fetchCurrentUser() {
+  return apiCall("/api/users/me");
+}
+
 export async function fetchImpactSummary() {
-  return apiCall("/api/impact/summary");
+  const res = await apiCall("/api/impact/summary");
+  return adaptImpactSummary(res);
 }
 
 export async function fetchMonthlyImpact() {
-  return apiCall("/api/impact/monthly");
+  const res = await apiCall("/api/impact/monthly");
+  return adaptMonthlyImpact(res);
 }
 
 export async function fetchAuditSummary() {
-  return apiCall("/api/audits/summary");
+  const res = await apiCall("/api/audits/summary");
+  return adaptAuditSummary(res);
 }

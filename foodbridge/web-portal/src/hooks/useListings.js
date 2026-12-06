@@ -7,6 +7,7 @@ import {
   distributeListing as apiDistributeListing,
   cancelListing as apiCancelListing,
 } from "../services/api";
+import { adaptListingsResponse } from "../services/adapters";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../components/ui/Toast";
 
@@ -21,10 +22,9 @@ export function useListings(pollIntervalMs = 20000) {
     if (!isSilent) setLoading(true);
     try {
       const data = await fetchListings();
-      if (Array.isArray(data)) {
-        setListings(data);
-        setError(null);
-      }
+      const { listings: normalized } = adaptListingsResponse(data);
+      setListings(normalized);
+      setError(null);
     } catch (err) {
       setError(err.message || "Failed to load listings");
     } finally {
@@ -139,7 +139,7 @@ export function useListings(pollIntervalMs = 20000) {
   const now = Date.now();
   const availableListings = listings.filter((l) => {
     const isAvailable = l.status === "available";
-    const expiry = l.expires_at || l.safe_until;
+    const expiry = l.expiresAt || l.expires_at || l.safe_until;
     const notExpired = !expiry || new Date(expiry).getTime() > now;
     return isAvailable && notExpired;
   });
