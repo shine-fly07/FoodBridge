@@ -67,9 +67,12 @@ function MainAppContent() {
   const toast = useToast();
 
   const [isDemoMode, setIsDemoMode] = useState(false);
+  const [healthInfo, setHealthInfo] = useState(null);
 
   useEffect(() => {
-    checkBackendHealth();
+    checkBackendHealth().then((info) => {
+      if (info) setHealthInfo(info);
+    });
     return subscribeDemoMode((active) => {
       setIsDemoMode(active);
     });
@@ -132,6 +135,7 @@ function MainAppContent() {
         onRefresh={refresh}
         activeListingsCount={availableListings.length}
         isDemoMode={isDemoMode}
+        healthInfo={healthInfo}
       />
 
       <main id="main-content" className="flex-1 pb-12">

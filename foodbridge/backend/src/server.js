@@ -4,6 +4,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { fileURLToPath } from "url";
 import path from "path";
+import { readFileSync } from "fs";
 import { validateEnvironment } from "./config/env.js";
 import { pool, checkDbConnection } from "./config/db.js";
 import { AppError, globalErrorHandler } from "./middleware/errors.js";
@@ -84,10 +85,16 @@ const apiLimiter = rateLimit({
 app.use("/api", apiLimiter);
 
 // Health check endpoint
+const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../package.json");
+const pkgVersion = JSON.parse(readFileSync(pkgPath, "utf8")).version || "0.1.0";
+const isDemoEnv = process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";
+
 app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     status: "healthy",
+    version: pkgVersion,
+    mode: isDemoEnv ? "demo" : "live",
     timestamp: new Date().toISOString(),
   });
 });

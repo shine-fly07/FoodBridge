@@ -31,6 +31,7 @@ export function Navbar({
   onRefresh,
   activeListingsCount = 0,
   isDemoMode = false,
+  healthInfo = null,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -51,7 +52,13 @@ export function Navbar({
       document.addEventListener("mousedown", handleOutside);
       window.addEventListener("keydown", handleEsc);
     }
-    return () => {
+    const badgeText = healthInfo?.version
+    ? `v${healthInfo.version} ${isDemoMode ? "Demo" : healthInfo.mode === "demo" ? "Demo" : "Live"}`
+    : isDemoMode
+    ? "Offline Demo"
+    : null;
+
+  return () => {
       document.removeEventListener("mousedown", handleOutside);
       window.removeEventListener("keydown", handleEsc);
     };
@@ -90,6 +97,12 @@ export function Navbar({
     { key: "ngo", label: "NGO / Shelter", desc: "Confirm meal distribution" },
   ];
 
+  const badgeText = healthInfo?.version
+    ? `v${healthInfo.version} ${isDemoMode ? "Demo" : healthInfo.mode === "demo" ? "Demo" : "Live"}`
+    : isDemoMode
+    ? "Offline Demo"
+    : null;
+
   return (
     <>
       <a
@@ -103,7 +116,7 @@ export function Navbar({
         <div className="max-w-7xl mx-auto rounded-full bg-[var(--color-bg-surface)]/95 backdrop-blur-md border border-[var(--color-border)] shadow-[var(--shadow-warm-md)] px-3 sm:px-5 h-16 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto">
           {/* Left: Brand Logo */}
           <Link to="/" className="flex items-center gap-2 shrink-0" aria-label="FoodBridge Homepage">
-            <Logo className="w-9 h-9 sm:w-10 sm:h-10" showText={true} />
+            <Logo className="w-9 h-9 sm:w-10 sm:h-10" showText={true} badgeText={badgeText} />
           </Link>
 
           {/* Right Controls */}
@@ -188,7 +201,13 @@ export function Navbar({
                         item.target === "/"
                           ? location.pathname === "/" && !location.hash
                           : location.pathname === item.target;
-                      return (
+                      const badgeText = healthInfo?.version
+    ? `v${healthInfo.version} ${isDemoMode ? "Demo" : healthInfo.mode === "demo" ? "Demo" : "Live"}`
+    : isDemoMode
+    ? "Offline Demo"
+    : null;
+
+  return (
                         <button
                           key={item.label}
                           type="button"

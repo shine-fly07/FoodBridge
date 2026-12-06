@@ -155,20 +155,21 @@ function setStoredListings(listings) {
   } catch (_e) {}
 }
 
-const API_BASE = import.meta?.env?.VITE_API_URL || "";
+const API_BASE = (import.meta?.env?.VITE_API_URL || "").replace(/\/+$/, "");
 
 export async function checkBackendHealth() {
   try {
     const res = await fetch(`${API_BASE}/api/health`);
     if (res.ok) {
+      const data = await res.json().catch(() => ({ ok: true }));
       setDemoMode(false);
-      return true;
+      return data;
     }
     setDemoMode(false);
-    return false;
+    return null;
   } catch (_networkErr) {
     setDemoMode(true);
-    return false;
+    return null;
   }
 }
 
@@ -655,26 +656,51 @@ export async function issueLanternCertificate({ name, lanternId, role }) {
   }
 }
 
+const geocodeCache = new Map();
+let lastGeocodeRequestAt = 0;
+
 export async function reverseGeocodeCoords(lat, lng) {
+  const numLat = Number(lat);
+  const numLng = Number(lng);
+  const cacheKey = `${numLat.toFixed(4)},${numLng.toFixed(4)}`;
+
+  if (geocodeCache.has(cacheKey)) {
+    return geocodeCache.get(cacheKey);
+  }
+
+  // Enforce >= 1000ms spacing between Nominatim-backed reverse geocode calls
+  const elapsed = Date.now() - lastGeocodeRequestAt;
+  if (elapsed < 1000) {
+    await new Promise((resolve) => setTimeout(resolve, 1000 - elapsed));
+  }
+  lastGeocodeRequestAt = Date.now();
+
   try {
-    const res = await fetch(`${API_BASE}/api/map/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+    const res = await fetch(`${API_BASE}/api/map/reverse?lat=${encodeURIComponent(numLat)}&lng=${encodeURIComponent(numLng)}`);
     if (res.ok) {
       const data = await res.json();
-      if (data?.address) return data.address;
+      if (data?.address) {
+        geocodeCache.set(cacheKey, data.address);
+        return data.address;
+      }
     }
   } catch (_e) {}
 
   try {
     const nom = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(numLat)}&lon=${encodeURIComponent(numLng)}`,
+      { headers: { "Accept-Language": "en" } }
     );
     if (nom.ok) {
       const data = await nom.json();
-      if (data?.display_name) return data.display_name;
+      if (data?.display_name) {
+        geocodeCache.set(cacheKey, data.display_name);
+        return data.display_name;
+      }
     }
   } catch (_e) {}
 
-  return `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;
+  return `${numLat.toFixed(5)}, ${numLng.toFixed(5)}`;
 }
 
 export async function cancelListing(id, user) {
