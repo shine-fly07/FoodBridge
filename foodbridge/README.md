@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="web-portal/public/logo-mark.svg" alt="FoodBridge logo" width="48" height="48" />
+</p>
+
 # FoodBridge
 
 **Turn surplus dining-hall and restaurant meals into verified community deliveries before food-safety countdowns expire.**
@@ -10,35 +14,31 @@ Live Reference Demo: <https://foodbridge-tan-beta.vercel.app/>
 
 Every evening, university dining halls, campus canteens, restaurants, and caterers discard edible surplus food because coordinating pickup logistics takes too long—while nearby shelters and food-insecure households face empty shelves.
 
-FoodBridge connects **food providers**, **student volunteer couriers**, and **community NGO shelters** in one real-time coordination pipeline with live safety countdowns, atomic pickup claiming, interactive map routing, and audited impact tracking (supporting UN SDG 2 & SDG 12).
+FoodBridge connects **food providers**, **volunteer couriers**, and **community shelters** in one real-time coordination pipeline with live safety countdowns, atomic pickup claiming, interactive map routing, and audited impact tracking (UN SDG 2 & SDG 12).
 
 ---
 
 ## Screenshots
 
-| Landing Hero & Live Rescue Flow | Dark Mode |
+| Light Theme — Desktop (`1440px`) | Dark Theme — Desktop (`1440px`) |
 | :---: | :---: |
-| ![FoodBridge Hero Desktop](docs/screenshots/home-desktop.png) | ![FoodBridge Dark Mode](docs/screenshots/home-dark-desktop.png) |
+| ![FoodBridge Light Desktop](docs/screenshots/home-light-desktop.png) | ![FoodBridge Dark Desktop](docs/screenshots/home-dark-desktop.png) |
 
-| Donor / Canteen Hub (`/donate`) | Delivery Partner Dispatch Board (`/courier`) |
+| Light Theme — Mobile (`390px`) | Dark Theme — Mobile (`390px`) |
 | :---: | :---: |
-| ![Donor Hub](docs/screenshots/donate-desktop.png) | ![Courier Dispatch Board](docs/screenshots/courier-desktop.png) |
+| ![FoodBridge Light Mobile](docs/screenshots/home-light-mobile.png) | ![FoodBridge Dark Mobile](docs/screenshots/home-dark-mobile.png) |
 
-| NGO Shelter Hub (`/ngo`) | Quantified Impact & Audits (`/impact`) |
+| Donor / Canteen Hub (`/donate`, Light) | Courier Dispatch Board (`/courier`, Dark) |
 | :---: | :---: |
-| ![NGO Shelter Hub](docs/screenshots/ngo-desktop.png) | ![Impact Dashboard](docs/screenshots/impact-desktop.png) |
+| ![Donor Hub](docs/screenshots/donate-light-desktop.png) | ![Courier Dispatch Board](docs/screenshots/courier-dark-desktop.png) |
 
-| Light Your Lantern (`/#light-your-lantern`) | Responsive Mobile View |
+| NGO Shelter Hub (`/ngo`, Light) | Quantified Impact & Audits (`/impact`, Dark) |
 | :---: | :---: |
-| ![Light Your Lantern](docs/screenshots/lantern-desktop.png) | ![Mobile Landing](docs/screenshots/home-mobile.png) |
+| ![NGO Shelter Hub](docs/screenshots/ngo-light-desktop.png) | ![Impact Ledger](docs/screenshots/impact-dark-desktop.png) |
 
----
-
-## Key Features & Stack
-
-- **Frontend (`web-portal/`)**: React 19, Vite 5, Tailwind CSS v4, React Router v7, Leaflet 1.9 + OpenStreetMap (`CoordinatePicker`, `DeliveryMapModal`), custom SVG lanterns + HTML5 Canvas PNG E-Certificates/E-Badges, Light/Dark themes.
-- **Backend (`backend/`)**: Node.js ESM, Express 4, Zod v4, PostgreSQL (`pg`) + versioned SQL migrations + `DEMO_MODE` in-memory fallback, JWT + `bcryptjs`, Helmet, env-driven CORS, and rate limiting on general/auth/`/api/map/*` routes.
-- **Tests**: 17 backend Supertest API & security tests (`npm run test:backend`) + 8 frontend adapter & JWT session tests (`npm run test:frontend`).
+| Light Your Lantern (`/#light-your-lantern`, Light) |
+| :---: |
+| ![Light Your Lantern](docs/screenshots/lantern-light-desktop.png) |
 
 ---
 
@@ -73,6 +73,6 @@ For production deployment instructions (Vercel + Render/Railway + PostgreSQL), s
 
 ## Contributors
 
-- **Saanvi Gupta**
-- **Ishika Kalawatiya**
-- **mjgangothri**
+- **mjgangothri**: Backend (Express API, PostgreSQL, authentication)
+- **Saanvi Gupta**: [role to confirm]
+- **Ishika Kalawatiya**: [role to confirm]
