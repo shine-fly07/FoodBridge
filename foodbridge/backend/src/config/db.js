@@ -12,6 +12,7 @@ export const realPool = new pg.Pool({
 });
 
 let isPostgresConnected = false;
+let dbOfflineFallback = false;
 
 export async function checkDbConnection() {
   try {
@@ -19,11 +20,13 @@ export async function checkDbConnection() {
     await client.query("SELECT 1");
     client.release();
     isPostgresConnected = true;
+    dbOfflineFallback = false;
     console.log("[OK] PostgreSQL database connected successfully.");
     return true;
   } catch (err) {
     isPostgresConnected = false;
     if (isDemoModeAllowed) {
+      dbOfflineFallback = true;
       console.warn(`[WARN] PostgreSQL connection failed (${err.message}). DEMO_MODE=true is enabled: operating with memory fallback.`);
       return false;
     }
@@ -77,6 +80,11 @@ const memoryStore = {
       title: "50 Servings Fresh Veg Curry & Rice",
       meals: 50,
       pickup_address: "Student Center Gate 3, Central Campus",
+      pickup_latitude: 12.9716,
+      pickup_longitude: 77.5946,
+      dropoff_address: null,
+      dropoff_latitude: null,
+      dropoff_longitude: null,
       notes: "Packed in sanitized hot containers. Ready for immediate pickup.",
       expires_at: new Date(Date.now() + 120 * 60000).toISOString(),
       status: "available",
@@ -94,6 +102,11 @@ const memoryStore = {
       title: "35 Packets Fresh Sandwiches & Fruit",
       meals: 35,
       pickup_address: "Faculty Club Dining, West Wing",
+      pickup_latitude: 12.9732,
+      pickup_longitude: 77.5961,
+      dropoff_address: null,
+      dropoff_latitude: null,
+      dropoff_longitude: null,
       notes: "Vegetarian and vegan options clearly labeled.",
       expires_at: new Date(Date.now() + 60 * 60000).toISOString(),
       status: "available",
@@ -111,6 +124,11 @@ const memoryStore = {
       title: "40 Portions Pasta & Salad Trays",
       meals: 40,
       pickup_address: "Main Kitchen Receiving Dock",
+      pickup_latitude: 12.9701,
+      pickup_longitude: 77.5931,
+      dropoff_address: null,
+      dropoff_latitude: null,
+      dropoff_longitude: null,
       notes: "Chilled storage. Assigned to Courier Alex.",
       expires_at: new Date(Date.now() + 90 * 60000).toISOString(),
       status: "claimed",
@@ -124,25 +142,37 @@ const memoryStore = {
   ],
   audits: [],
   scores: [],
+  certificates: [],
 };
 
 export const pool = {
   async query(text, params = []) {
+    if (dbOfflineFallback && isDemoModeAllowed) {
+      return handleMemoryQuery(text, params);
+    }
     try {
       const res = await realPool.query(text, params);
       return res;
     } catch (err) {
       if (isDemoModeAllowed) {
+        dbOfflineFallback = true;
         return handleMemoryQuery(text, params);
       }
       throw err;
     }
   },
   async connect() {
+    if (dbOfflineFallback && isDemoModeAllowed) {
+      return {
+        query: (t, p) => pool.query(t, p),
+        release: () => {},
+      };
+    }
     try {
       return await realPool.connect();
     } catch (err) {
       if (isDemoModeAllowed) {
+        dbOfflineFallback = true;
         return {
           query: (t, p) => pool.query(t, p),
           release: () => {},
@@ -207,16 +237,26 @@ function handleMemoryQuery(text, params = []) {
     return { rows: [user] };
   }
 
+  // Listings count query
+  if (sql.includes("SELECT COUNT(*)::int AS total FROM listings")) {
+    const filtered = memoryStore.listings.filter(
+      (l) => l.status !== "available" || !l.expires_at || new Date(l.expires_at).getTime() > now
+    );
+    const statusFilter = params.length > 0 && sql.includes("l.status = $1") ? String(params[0]) : null;
+    const rows = statusFilter ? filtered.filter((l) => l.status === statusFilter) : filtered;
+    return { rows: [{ total: rows.length }] };
+  }
+
   // Listings pipeline & summary queries
   if (sql.includes("FROM listings") && (sql.includes("meals_diverted") || sql.includes("SUM(l.meals)") || sql.includes("COUNT(*) FILTER"))) {
     const available = memoryStore.listings.filter(
       (l) => l.status === "available" && (!l.expires_at || new Date(l.expires_at).getTime() > now)
     ).length;
-    const claimed = memoryStore.listings.filter((l) => l.status === "claimed").length;
-    const collected = memoryStore.listings.filter((l) => l.status === "collected").length;
-    const distributed = memoryStore.listings.filter((l) => l.status === "distributed").length;
+    const claimed = memoryStore.listings.filter((l) => ["claimed", "accepted", "arrived_at_pickup"].includes(l.status)).length;
+    const collected = memoryStore.listings.filter((l) => ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff"].includes(l.status)).length;
+    const distributed = memoryStore.listings.filter((l) => ["delivered", "distributed"].includes(l.status)).length;
     const mealsDiverted = memoryStore.listings
-      .filter((l) => l.status === "collected" || l.status === "distributed")
+      .filter((l) => ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff", "delivered", "distributed"].includes(l.status))
       .reduce((acc, l) => acc + (Number(l.meals) || 0), 0);
 
     return {
@@ -242,9 +282,12 @@ function handleMemoryQuery(text, params = []) {
       return { rows: item ? [item] : [] };
     }
     // Filter out expired unclaimed listings
-    const rows = memoryStore.listings.filter(
+    let rows = memoryStore.listings.filter(
       (l) => l.status !== "available" || !l.expires_at || new Date(l.expires_at).getTime() > now
     );
+    if (sql.includes("l.status = $1") && params[0]) {
+      rows = rows.filter((l) => l.status === String(params[0]));
+    }
     return { rows };
   }
 
@@ -259,9 +302,15 @@ function handleMemoryQuery(text, params = []) {
       donor_id: donorId,
       donor_name: donor ? donor.name : "Campus Canteen Manager",
       donor_org: donor ? donor.org || donor.name : "Green Valley Dining Hall",
+      donor_phone: donor?.phone || null,
       title: params[1],
       meals: Number(params[2]),
       pickup_address: params[3],
+      pickup_latitude: params[6] != null ? Number(params[6]) : null,
+      pickup_longitude: params[7] != null ? Number(params[7]) : null,
+      dropoff_address: null,
+      dropoff_latitude: null,
+      dropoff_longitude: null,
       notes: params[4] || null,
       expires_at: new Date(now + mins * 60000).toISOString(),
       status: "available",
@@ -282,8 +331,24 @@ function handleMemoryQuery(text, params = []) {
     const item = memoryStore.listings.find((l) => l.id === id);
     if (!item) return { rows: [], rowCount: 0 };
 
-    if (sql.includes("SET status = 'claimed'") || sql.includes("SET status='claimed'")) {
+    if (sql.includes("SET status = 'accepted'")) {
       if (item.status !== "available" || (item.expires_at && new Date(item.expires_at).getTime() <= now)) {
+        return { rows: [], rowCount: 0 };
+      }
+      item.status = "accepted";
+      item.ngo_id = Number(params[1]);
+      const ngo = memoryStore.users.find((u) => u.id === item.ngo_id);
+      item.ngo_org = ngo ? ngo.org || ngo.name : "Community Shelter";
+      item.dropoff_address = params[2] || item.ngo_org;
+      item.dropoff_latitude = params[3] != null ? Number(params[3]) : null;
+      item.dropoff_longitude = params[4] != null ? Number(params[4]) : null;
+      item.accepted_at = new Date().toISOString();
+      return { rows: [item], rowCount: 1 };
+    }
+
+    if (sql.includes("SET status = 'claimed'") || sql.includes("SET status='claimed'")) {
+      const canClaim = item.status === "available" || (item.status === "accepted" && !item.volunteer_id);
+      if (!canClaim || (item.expires_at && new Date(item.expires_at).getTime() <= now)) {
         return { rows: [], rowCount: 0 };
       }
       item.status = "claimed";
@@ -294,8 +359,17 @@ function handleMemoryQuery(text, params = []) {
       return { rows: [item], rowCount: 1 };
     }
 
+    if (sql.includes("SET status = 'arrived_at_pickup'")) {
+      if (!["claimed", "accepted"].includes(item.status) || item.volunteer_id !== Number(params[1])) {
+        return { rows: [], rowCount: 0 };
+      }
+      item.status = "arrived_at_pickup";
+      item.arrived_at_pickup_at = new Date().toISOString();
+      return { rows: [item], rowCount: 1 };
+    }
+
     if (sql.includes("SET status = 'collected'") || sql.includes("SET status='collected'")) {
-      if (item.status !== "claimed" || item.volunteer_id !== Number(params[1])) {
+      if (!["claimed", "accepted", "arrived_at_pickup"].includes(item.status) || item.volunteer_id !== Number(params[1])) {
         return { rows: [], rowCount: 0 };
       }
       item.status = "collected";
@@ -303,8 +377,35 @@ function handleMemoryQuery(text, params = []) {
       return { rows: [item], rowCount: 1 };
     }
 
+    if (sql.includes("SET status = 'out_for_delivery'")) {
+      if (!["collected", "picked_up"].includes(item.status) || item.volunteer_id !== Number(params[1])) {
+        return { rows: [], rowCount: 0 };
+      }
+      item.status = "out_for_delivery";
+      item.out_for_delivery_at = new Date().toISOString();
+      return { rows: [item], rowCount: 1 };
+    }
+
+    if (sql.includes("SET status = 'arrived_at_dropoff'")) {
+      if (item.status !== "out_for_delivery" || item.volunteer_id !== Number(params[1])) {
+        return { rows: [], rowCount: 0 };
+      }
+      item.status = "arrived_at_dropoff";
+      item.arrived_at_dropoff_at = new Date().toISOString();
+      return { rows: [item], rowCount: 1 };
+    }
+
+    if (sql.includes("SET status = 'delivered'")) {
+      if (!["out_for_delivery", "arrived_at_dropoff", "collected", "picked_up"].includes(item.status) || item.volunteer_id !== Number(params[1])) {
+        return { rows: [], rowCount: 0 };
+      }
+      item.status = "delivered";
+      item.delivered_at = new Date().toISOString();
+      return { rows: [item], rowCount: 1 };
+    }
+
     if (sql.includes("SET status = 'distributed'") || sql.includes("SET status='distributed'")) {
-      if (item.status !== "collected") {
+      if (!["collected", "picked_up", "arrived_at_dropoff", "delivered"].includes(item.status)) {
         return { rows: [], rowCount: 0 };
       }
       item.status = "distributed";
@@ -362,18 +463,44 @@ function handleMemoryQuery(text, params = []) {
   }
 
   if (sql.includes("FROM audits")) {
+    if (sql.includes("SELECT audit_date")) {
+      return {
+        rows: [...memoryStore.audits].slice(-8).reverse(),
+      };
+    }
     const totalAudits = memoryStore.audits.length;
     const totalWeight = memoryStore.audits.reduce((acc, a) => acc + (a.weight_kg || 0), 0);
     const totalMeals = memoryStore.audits.reduce((acc, a) => acc + (a.meals_served || 0), 0);
     return {
       rows: [
         {
-          total_audits: totalAudits,
-          total_weight_kg: totalWeight,
-          total_meals_served: totalMeals,
+          verified_meals: totalMeals,
+          total_kg: totalWeight,
+          audits: totalAudits,
         },
       ],
     };
+  }
+
+  // Certificates queries
+  if (sql.includes("INSERT INTO certificates")) {
+    const cert = {
+      id: params[0],
+      user_id: params[1] ?? null,
+      name: params[2],
+      lantern_id: params[3],
+      role: params[4],
+      verified: true,
+      issued_at: new Date().toISOString(),
+    };
+    memoryStore.certificates.unshift(cert);
+    return { rows: [cert], rowCount: 1 };
+  }
+
+  if (sql.includes("FROM certificates")) {
+    const id = String(params[0] ?? "");
+    const found = memoryStore.certificates.find((c) => c.id === id);
+    return { rows: found ? [found] : [] };
   }
 
   // Scores & Players queries
