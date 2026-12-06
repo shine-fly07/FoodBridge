@@ -56,8 +56,8 @@ export function ImpactView() {
       {/* Page Header */}
       <div className="pb-6 border-b border-[var(--color-border)]">
         <div className="flex items-center gap-2 mb-1.5">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold font-['Quicksand'] bg-emerald-50 text-emerald-800 border border-emerald-200">
-            Verified Community Food Security
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold font-['Quicksand'] bg-[var(--color-leaf-green-alpha)] text-[var(--color-leaf-green)] border border-[var(--color-leaf-green)]/25">
+            UN Sustainable Development Goals
           </span>
         </div>
         <h1 className="font-['Fraunces'] text-3xl sm:text-4xl font-extrabold text-[var(--color-forest-text)]">
@@ -195,15 +195,23 @@ export function ImpactView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border)]">
-                {audits.recent.map((rec, idx) => (
-                  <tr key={idx} className="hover:bg-[var(--color-bg-subtle)]/40 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-medium">{rec.audit_date}</td>
-                    <td className="py-3.5 px-4 font-bold text-[var(--color-forest-text)]">{rec.location}</td>
-                    <td className="py-3.5 px-4">{rec.food_type}</td>
-                    <td className="py-3.5 px-4 font-semibold text-[var(--color-tomato-orange)]">{rec.weight_kg} kg</td>
-                    <td className="py-3.5 px-4 font-semibold text-[var(--color-leaf-green)]">{rec.meals_served} meals</td>
+                {audits.recent.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-6 px-4 text-center text-xs text-[var(--color-text-muted)]">
+                      No field audit records synced yet.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  audits.recent.map((rec, idx) => (
+                    <tr key={idx} className="hover:bg-[var(--color-bg-subtle)]/40 transition-colors">
+                      <td className="py-3.5 px-4 font-mono font-medium">{rec.audit_date}</td>
+                      <td className="py-3.5 px-4 font-bold text-[var(--color-forest-text)]">{rec.location}</td>
+                      <td className="py-3.5 px-4">{rec.food_type}</td>
+                      <td className="py-3.5 px-4 font-semibold text-[var(--color-tomato-orange)]">{rec.weight_kg} kg</td>
+                      <td className="py-3.5 px-4 font-semibold text-[var(--color-leaf-green)]">{rec.meals_served} meals</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

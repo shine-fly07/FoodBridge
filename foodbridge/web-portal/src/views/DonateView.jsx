@@ -1,15 +1,16 @@
-import React from "react";
-import { Link } from "react-router-dom";
-import { HeartHandshake, Utensils, Clock, AlertCircle, ArrowLeft } from "lucide-react";
+import React, { useState } from "react";
+import { Clock } from "lucide-react";
 import { DonorForm } from "../components/DonorForm";
 import { ListingCard } from "../components/ListingCard";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { DeliveryMapModal } from "../components/map/DeliveryMapModal";
 import { useAuth } from "../context/AuthContext";
 
 export function DonateView({ listings, onPostListing, onAction }) {
   const { currentUser, activeRole, setActiveRole } = useAuth();
+  const [mapListing, setMapListing] = useState(null);
 
   const isDonor = activeRole === "donor";
 
@@ -92,12 +93,19 @@ export function DonateView({ listings, onPostListing, onAction }) {
                   activeRole={activeRole}
                   currentUser={currentUser}
                   onAction={onAction}
+                  onOpenMap={setMapListing}
                 />
               ))}
             </div>
           )}
         </div>
       </div>
+
+      <DeliveryMapModal
+        isOpen={Boolean(mapListing)}
+        onClose={() => setMapListing(null)}
+        listing={mapListing}
+      />
     </div>
   );
 }

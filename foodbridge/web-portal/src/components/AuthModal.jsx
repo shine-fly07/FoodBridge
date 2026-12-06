@@ -24,6 +24,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
     {
       name: "Courier Alex",
       role: "volunteer",
+      roleLabel: "Delivery Partner",
       org: "Swift Rescue Network",
       email: "volunteer@foodbridge.org",
       id: 2,
@@ -193,7 +194,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
                     {acc.name}
                   </div>
                   <div className="text-xs text-[var(--color-text-muted)]">
-                    {acc.org} &bull; <span className="capitalize font-semibold text-[var(--color-leaf-green)]">{acc.role}</span>
+                    {acc.org} &bull; <span className="capitalize font-semibold text-[var(--color-leaf-green)]">{acc.roleLabel || acc.role}</span>
                   </div>
                 </div>
                 <div className="px-2 py-1 rounded-full text-[11px] font-bold bg-[var(--color-leaf-green-alpha)] text-[var(--color-leaf-green)]">
@@ -252,7 +253,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
                 />
 
                 <Input
-                  label="Phone Number (Optional)"
+                  label="Phone Number for Handoffs (Optional)"
                   placeholder="e.g. +91 98765 43210"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}

@@ -164,8 +164,14 @@ describe("FoodBridge Frontend Adapters", () => {
     assert.equal(emptySummary.co2eKg, 0);
     assert.equal(toFiniteNumber("abc", 0), 0);
 
-    const audits = adaptAuditSummary({ verified_meals: 50, total_kg: "20", audits: 2, recent: [{}] });
+    const audits = adaptAuditSummary({
+      verified_meals: 50,
+      total_kg: "20",
+      audits: 2,
+      recent: [{ location: "North Canteen" }, {}],
+    });
     assert.equal(audits.total_kg, 20);
+    assert.equal(audits.recent.length, 1);
     assert.equal(audits.recent[0].weight_kg, 0);
   });
 });

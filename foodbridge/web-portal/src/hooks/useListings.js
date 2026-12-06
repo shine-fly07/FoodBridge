@@ -2,8 +2,13 @@ import { useState, useEffect, useCallback } from "react";
 import {
   fetchListings,
   createListing as apiCreateListing,
+  acceptNgoListing as apiAcceptNgoListing,
   claimListing as apiClaimListing,
+  arriveListing as apiArriveListing,
   collectListing as apiCollectListing,
+  startDeliveryListing as apiStartDeliveryListing,
+  arriveDropoffListing as apiArriveDropoffListing,
+  deliverListing as apiDeliverListing,
   distributeListing as apiDistributeListing,
   cancelListing as apiCancelListing,
 } from "../services/api";
@@ -87,6 +92,18 @@ export function useListings(pollIntervalMs = 20000) {
     }
   };
 
+  const acceptNgo = async (id, payload) => {
+    try {
+      const updated = await apiAcceptNgoListing(id, payload, currentUser);
+      toast.success("Order accepted! Drop-off location shared with volunteers.");
+      await loadListings(true);
+      return updated;
+    } catch (err) {
+      toast.error(err.message || "Could not accept donation.");
+      throw err;
+    }
+  };
+
   const claim = async (id) => {
     try {
       const updated = await apiClaimListing(id, currentUser);
@@ -99,14 +116,62 @@ export function useListings(pollIntervalMs = 20000) {
     }
   };
 
+  const arrive = async (id) => {
+    try {
+      const updated = await apiArriveListing(id, currentUser);
+      toast.success("Marked arrived at pickup dock.");
+      await loadListings(true);
+      return updated;
+    } catch (err) {
+      toast.error(err.message || "Could not update arrival status.");
+      throw err;
+    }
+  };
+
   const collect = async (id) => {
     try {
       const updated = await apiCollectListing(id, currentUser);
-      toast.success("Food collected! En route to NGO shelter.");
+      toast.success("Food picked up! Ready for shelter delivery.");
       await loadListings(true);
       return updated;
     } catch (err) {
       toast.error(err.message || "Could not mark collected.");
+      throw err;
+    }
+  };
+
+  const startDelivery = async (id) => {
+    try {
+      const updated = await apiStartDeliveryListing(id, currentUser);
+      toast.success("Delivery started! En route to shelter.");
+      await loadListings(true);
+      return updated;
+    } catch (err) {
+      toast.error(err.message || "Could not start delivery.");
+      throw err;
+    }
+  };
+
+  const arriveDropoff = async (id) => {
+    try {
+      const updated = await apiArriveDropoffListing(id, currentUser);
+      toast.success("Arrived at delivery drop-off location.");
+      await loadListings(true);
+      return updated;
+    } catch (err) {
+      toast.error(err.message || "Could not mark arrival at drop-off.");
+      throw err;
+    }
+  };
+
+  const deliver = async (id) => {
+    try {
+      const updated = await apiDeliverListing(id, currentUser);
+      toast.success("Delivery completed! Waiting for NGO receipt confirmation.");
+      await loadListings(true);
+      return updated;
+    } catch (err) {
+      toast.error(err.message || "Could not mark delivered.");
       throw err;
     }
   };
@@ -144,14 +209,14 @@ export function useListings(pollIntervalMs = 20000) {
     return isAvailable && notExpired;
   });
 
-  const claimedListings = listings.filter((l) => l.status === "claimed");
-  const collectedListings = listings.filter((l) => l.status === "collected");
-  const distributedListings = listings.filter((l) => l.status === "distributed");
+  const claimedListings = listings.filter((l) => ["claimed", "accepted", "arrived_at_pickup"].includes(l.status));
+  const collectedListings = listings.filter((l) => ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff"].includes(l.status));
+  const distributedListings = listings.filter((l) => ["delivered", "distributed"].includes(l.status));
   const cancelledListings = listings.filter((l) => l.status === "cancelled");
   const expiredListings = listings.filter((l) => l.status === "expired");
 
   const totalDivertedMeals = listings
-    .filter((l) => l.status === "collected" || l.status === "distributed")
+    .filter((l) => ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff", "delivered", "distributed"].includes(l.status))
     .reduce((sum, l) => sum + (Number(l.meals) || 0), 0);
 
   return {
@@ -160,8 +225,13 @@ export function useListings(pollIntervalMs = 20000) {
     error,
     refresh: () => loadListings(false),
     addListing,
+    acceptNgo,
     claim,
+    arrive,
     collect,
+    startDelivery,
+    arriveDropoff,
+    deliver,
     distribute,
     cancel,
     availableListings,

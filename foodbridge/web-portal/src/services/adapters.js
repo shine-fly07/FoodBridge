@@ -22,11 +22,13 @@ export function adaptListing(raw) {
           id: raw.donor.id ?? raw.donor_id ?? null,
           name: raw.donor.name ?? raw.donor_name ?? "Food Donor",
           org: raw.donor.org ?? raw.donor_org ?? null,
+          phone: raw.donor.phone ?? raw.donor_phone ?? null,
         }
       : {
           id: raw.donor_id ?? null,
           name: raw.donor_name ?? "Food Donor",
           org: raw.donor_org ?? null,
+          phone: raw.donor_phone ?? null,
         };
 
   const hasVolunteer =
@@ -37,6 +39,7 @@ export function adaptListing(raw) {
     ? {
         id: raw.volunteer?.id ?? raw.volunteer_id ?? null,
         name: raw.volunteer?.name ?? raw.volunteer_name ?? "Courier",
+        phone: raw.volunteer?.phone ?? raw.volunteer_phone ?? null,
       }
     : null;
 
@@ -49,14 +52,25 @@ export function adaptListing(raw) {
         id: raw.ngo?.id ?? raw.ngo_id ?? null,
         org: raw.ngo?.org ?? raw.ngo_org ?? "Community Shelter",
         name: raw.ngo?.name ?? raw.ngo_name ?? null,
+        phone: raw.ngo?.phone ?? raw.ngo_phone ?? null,
       }
     : null;
 
   const pickupAddress = raw.pickupAddress ?? raw.pickup_address ?? "";
+  const dropoffAddress = raw.dropoffAddress ?? raw.dropoff_address ?? null;
+  const pickupLatitude = raw.pickupLatitude ?? raw.pickup_latitude ?? null;
+  const pickupLongitude = raw.pickupLongitude ?? raw.pickup_longitude ?? null;
+  const dropoffLatitude = raw.dropoffLatitude ?? raw.dropoff_latitude ?? null;
+  const dropoffLongitude = raw.dropoffLongitude ?? raw.dropoff_longitude ?? null;
   const expiresAt = raw.expiresAt ?? raw.expires_at ?? raw.safe_until ?? null;
   const createdAt = raw.createdAt ?? raw.created_at ?? null;
+  const acceptedAt = raw.acceptedAt ?? raw.accepted_at ?? null;
   const claimedAt = raw.claimedAt ?? raw.claimed_at ?? null;
+  const arrivedAtPickupAt = raw.arrivedAtPickupAt ?? raw.arrived_at_pickup_at ?? null;
   const collectedAt = raw.collectedAt ?? raw.collected_at ?? null;
+  const outForDeliveryAt = raw.outForDeliveryAt ?? raw.out_for_delivery_at ?? null;
+  const arrivedAtDropoffAt = raw.arrivedAtDropoffAt ?? raw.arrived_at_dropoff_at ?? null;
+  const deliveredAt = raw.deliveredAt ?? raw.delivered_at ?? null;
   const distributedAt = raw.distributedAt ?? raw.distributed_at ?? null;
 
   return {
@@ -71,17 +85,32 @@ export function adaptListing(raw) {
 
     // Canonical camelCase + nested entities
     pickupAddress,
+    dropoffAddress,
+    pickupLatitude: pickupLatitude != null ? Number(pickupLatitude) : null,
+    pickupLongitude: pickupLongitude != null ? Number(pickupLongitude) : null,
+    dropoffLatitude: dropoffLatitude != null ? Number(dropoffLatitude) : null,
+    dropoffLongitude: dropoffLongitude != null ? Number(dropoffLongitude) : null,
     expiresAt,
     donor: donorObj,
     volunteer: volunteerObj,
     ngo: ngoObj,
     createdAt,
+    acceptedAt,
     claimedAt,
+    arrivedAtPickupAt,
     collectedAt,
+    outForDeliveryAt,
+    arrivedAtDropoffAt,
+    deliveredAt,
     distributedAt,
 
     // Backwards-compatible aliases
     pickup_address: pickupAddress,
+    dropoff_address: dropoffAddress,
+    pickup_latitude: pickupLatitude != null ? Number(pickupLatitude) : null,
+    pickup_longitude: pickupLongitude != null ? Number(pickupLongitude) : null,
+    dropoff_latitude: dropoffLatitude != null ? Number(dropoffLatitude) : null,
+    dropoff_longitude: dropoffLongitude != null ? Number(dropoffLongitude) : null,
     expires_at: expiresAt,
     safe_until: expiresAt,
     donor_id: donorObj.id,
@@ -92,8 +121,13 @@ export function adaptListing(raw) {
     ngo_id: ngoObj?.id ?? null,
     ngo_org: ngoObj?.org ?? null,
     created_at: createdAt,
+    accepted_at: acceptedAt,
     claimed_at: claimedAt,
+    arrived_at_pickup_at: arrivedAtPickupAt,
     collected_at: collectedAt,
+    out_for_delivery_at: outForDeliveryAt,
+    arrived_at_dropoff_at: arrivedAtDropoffAt,
+    delivered_at: deliveredAt,
     distributed_at: distributedAt,
   };
 }
@@ -240,13 +274,15 @@ export function adaptMonthlyImpact(raw) {
 export function adaptAuditSummary(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   const recent = Array.isArray(src.recent)
-    ? src.recent.map((rec) => ({
-        audit_date: String(rec?.audit_date ?? ""),
-        location: String(rec?.location ?? ""),
-        food_type: String(rec?.food_type ?? ""),
-        weight_kg: toFiniteNumber(rec?.weight_kg, 0),
-        meals_served: toFiniteNumber(rec?.meals_served, 0),
-      }))
+    ? src.recent
+        .filter((rec) => rec && (rec.audit_date || rec.location || rec.food_type))
+        .map((rec) => ({
+          audit_date: String(rec.audit_date ?? ""),
+          location: String(rec.location ?? ""),
+          food_type: String(rec.food_type ?? ""),
+          weight_kg: toFiniteNumber(rec.weight_kg, 0),
+          meals_served: toFiniteNumber(rec.meals_served, 0),
+        }))
     : [];
 
   return {
