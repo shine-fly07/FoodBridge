@@ -3,19 +3,39 @@ import { z } from "zod";
 import { pool } from "../config/db.js";
 import { AppError } from "../middleware/errors.js";
 import { signToken } from "../middleware/auth.js";
+import { FIELD_LIMITS } from "../../../shared/fieldLimits.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 const isDemoMode = process.env.DEMO_MODE === "true" && !isProduction;
 
 export const signupSchema = z.object({
-  name: z.string().trim().min(2, "Name must be at least 2 characters").max(60),
-  email: z.string().trim().email("Invalid email address").max(120),
-  password: z.string().min(8, "Password must be at least 8 characters").max(100),
+  name: z
+    .string()
+    .trim()
+    .min(FIELD_LIMITS.signupNameMin, `Enter a name of at least ${FIELD_LIMITS.signupNameMin} characters.`)
+    .max(FIELD_LIMITS.signupNameMax, `Keep your name under ${FIELD_LIMITS.signupNameMax} characters.`),
+  email: z
+    .string()
+    .trim()
+    .email("Enter a valid email address.")
+    .max(FIELD_LIMITS.signupEmailMax, `Keep email under ${FIELD_LIMITS.signupEmailMax} characters.`),
+  password: z
+    .string()
+    .min(FIELD_LIMITS.signupPasswordMin, `Choose a password of at least ${FIELD_LIMITS.signupPasswordMin} characters.`)
+    .max(FIELD_LIMITS.signupPasswordMax, `Keep password under ${FIELD_LIMITS.signupPasswordMax} characters.`),
   role: z.enum(["donor", "volunteer", "ngo"], {
-    errorMap: () => ({ message: "Role must be 'donor', 'volunteer', or 'ngo'" }),
+    errorMap: () => ({ message: "Choose donor, volunteer, or ngo as your role." }),
   }),
-  org: z.string().trim().max(80).optional(),
-  phone: z.string().trim().max(20).optional(),
+  org: z
+    .string()
+    .trim()
+    .max(FIELD_LIMITS.signupOrgMax, `Keep organization name under ${FIELD_LIMITS.signupOrgMax} characters.`)
+    .optional(),
+  phone: z
+    .string()
+    .trim()
+    .max(FIELD_LIMITS.signupPhoneMax, `Keep phone number under ${FIELD_LIMITS.signupPhoneMax} characters.`)
+    .optional(),
 });
 
 export const loginSchema = z.object({

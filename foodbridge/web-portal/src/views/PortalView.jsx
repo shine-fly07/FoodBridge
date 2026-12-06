@@ -49,8 +49,8 @@ export function PortalView({ listings, onPostListing, onAction, impactData, myOr
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchTitle = (l.title || "").toLowerCase().includes(q);
-      const matchAddr = (l.pickup_address || l.pickupAddress || "").toLowerCase().includes(q);
-      const matchDonor = (l.donor_name || l.donor_org || "").toLowerCase().includes(q);
+      const matchAddr = (l.pickupAddress || l.pickup_address || "").toLowerCase().includes(q);
+      const matchDonor = (l.donor?.name || l.donor?.org || l.donor_name || l.donor_org || "").toLowerCase().includes(q);
       return matchTitle || matchAddr || matchDonor;
     }
     return true;

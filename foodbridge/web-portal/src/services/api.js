@@ -9,6 +9,14 @@
  */
 
 import { calculateWasteKg, calculateCo2eKg } from "../constants/impact";
+import {
+  adaptListing,
+  adaptListingsResponse,
+  adaptImpactSummary,
+  adaptMonthlyImpact,
+  adaptAuditSummary,
+} from "./adapters";
+import { DEMO_OFFLINE_TOKEN, clearSessionStorage } from "./authSession";
 
 let demoModeListeners = new Set();
 let isDemoModeActive = false;
@@ -147,20 +155,21 @@ function setStoredListings(listings) {
   } catch (_e) {}
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || "";
+const API_BASE = (import.meta?.env?.VITE_API_URL || "").replace(/\/+$/, "");
 
 export async function checkBackendHealth() {
   try {
     const res = await fetch(`${API_BASE}/api/health`);
     if (res.ok) {
+      const data = await res.json().catch(() => ({ ok: true }));
       setDemoMode(false);
-      return true;
+      return data;
     }
     setDemoMode(false);
-    return false;
+    return null;
   } catch (_networkErr) {
     setDemoMode(true);
-    return false;
+    return null;
   }
 }
 
@@ -174,9 +183,8 @@ export async function apiCall(path, { method = "GET", body, userId } = {}) {
   try {
     const headers = {
       "Content-Type": "application/json",
-      "x-user-id": String(currentUserId),
     };
-    if (token) {
+    if (token && token !== DEMO_OFFLINE_TOKEN) {
       headers["Authorization"] = `Bearer ${token}`;
     }
 
@@ -200,8 +208,8 @@ export async function apiCall(path, { method = "GET", body, userId } = {}) {
       err.data = data;
 
       // Handle token expiration or unauthorized sessions
-      if (res.status === 401 && (err.code === "TOKEN_EXPIRED" || err.code === "UNAUTHENTICATED")) {
-        localStorage.removeItem("fb_token");
+      if (res.status === 401 && (err.code === "TOKEN_EXPIRED" || err.code === "UNAUTHENTICATED" || err.code === "INVALID_TOKEN")) {
+        clearSessionStorage(localStorage);
         window.dispatchEvent(new CustomEvent("foodbridge:session-expired", { detail: { message } }));
       }
 
@@ -249,6 +257,11 @@ function handleLocalMockApi(path, method, body, userId) {
       title: body.title,
       meals: Number(body.meals),
       pickup_address: body.pickup_address || body.pickupAddress,
+      pickup_latitude: body.pickupLatitude ?? null,
+      pickup_longitude: body.pickupLongitude ?? null,
+      dropoff_address: null,
+      dropoff_latitude: null,
+      dropoff_longitude: null,
       notes: body.notes || "",
       expires_at: safeUntilDate.toISOString(),
       safe_until: safeUntilDate.toISOString(),
@@ -264,22 +277,49 @@ function handleLocalMockApi(path, method, body, userId) {
     return newListing;
   }
 
+  // POST /api/listings/:id/accept-ngo
+  if (path.match(/\/api\/listings\/\d+\/accept-ngo/) && method === "POST") {
+    const id = Number(path.split("/")[3]);
+    const item = listings.find((l) => l.id === id);
+    if (!item) throw new Error("Listing not found");
+    item.status = "accepted";
+    item.ngo_id = Number(userId) || 3;
+    item.ngo_org = body?.ngoOrg || "Hope Community Shelter";
+    item.dropoff_address = body?.dropoffAddress || "Hope Community Shelter";
+    item.dropoff_latitude = body?.dropoffLatitude ?? null;
+    item.dropoff_longitude = body?.dropoffLongitude ?? null;
+    item.accepted_at = new Date().toISOString();
+    setStoredListings(listings);
+    return item;
+  }
+
   // POST /api/listings/:id/claim
   if (path.match(/\/api\/listings\/\d+\/claim/) && method === "POST") {
     const id = Number(path.split("/")[3]);
     const item = listings.find((l) => l.id === id);
     if (!item) throw new Error("Listing not found");
 
-    if (item.status !== "available") {
+    if (item.status !== "available" && item.status !== "accepted") {
       const conflictErr = new Error("This listing has already been claimed by another courier.");
       conflictErr.status = 409;
       throw conflictErr;
     }
 
-    item.status = "claimed";
+    item.status = "accepted";
     item.volunteer_id = Number(userId) || 2;
     item.volunteer_name = "Courier Alex";
     item.claimed_at = new Date().toISOString();
+    setStoredListings(listings);
+    return item;
+  }
+
+  // POST /api/listings/:id/arrive
+  if (path.match(/\/api\/listings\/\d+\/arrive$/) && method === "POST") {
+    const id = Number(path.split("/")[3]);
+    const item = listings.find((l) => l.id === id);
+    if (!item) throw new Error("Listing not found");
+    item.status = "arrived_at_pickup";
+    item.arrived_at_pickup_at = new Date().toISOString();
     setStoredListings(listings);
     return item;
   }
@@ -289,8 +329,41 @@ function handleLocalMockApi(path, method, body, userId) {
     const id = Number(path.split("/")[3]);
     const item = listings.find((l) => l.id === id);
     if (!item) throw new Error("Listing not found");
-    item.status = "collected";
+    item.status = "picked_up";
     item.collected_at = new Date().toISOString();
+    setStoredListings(listings);
+    return item;
+  }
+
+  // POST /api/listings/:id/start-delivery
+  if (path.match(/\/api\/listings\/\d+\/start-delivery/) && method === "POST") {
+    const id = Number(path.split("/")[3]);
+    const item = listings.find((l) => l.id === id);
+    if (!item) throw new Error("Listing not found");
+    item.status = "out_for_delivery";
+    item.out_for_delivery_at = new Date().toISOString();
+    setStoredListings(listings);
+    return item;
+  }
+
+  // POST /api/listings/:id/arrive-dropoff
+  if (path.match(/\/api\/listings\/\d+\/arrive-dropoff/) && method === "POST") {
+    const id = Number(path.split("/")[3]);
+    const item = listings.find((l) => l.id === id);
+    if (!item) throw new Error("Listing not found");
+    item.status = "arrived_at_dropoff";
+    item.arrived_at_dropoff_at = new Date().toISOString();
+    setStoredListings(listings);
+    return item;
+  }
+
+  // POST /api/listings/:id/deliver
+  if (path.match(/\/api\/listings\/\d+\/deliver/) && method === "POST") {
+    const id = Number(path.split("/")[3]);
+    const item = listings.find((l) => l.id === id);
+    if (!item) throw new Error("Listing not found");
+    item.status = "delivered";
+    item.delivered_at = new Date().toISOString();
     setStoredListings(listings);
     return item;
   }
@@ -320,24 +393,38 @@ function handleLocalMockApi(path, method, body, userId) {
 
   // POST /api/users/login
   if (path === "/api/users/login" && method === "POST") {
-    const roleKey = body?.role || "donor";
+    const roleKey = body?.demoRole || body?.role || "donor";
     const seed = SEED_USERS[roleKey] || SEED_USERS.donor;
     return {
-      id: seed.id,
-      name: body?.name || seed.name,
-      role: roleKey,
-      org: body?.org || seed.org,
+      token: DEMO_OFFLINE_TOKEN,
+      user: {
+        id: seed.id,
+        name: body?.name || seed.name,
+        email: body?.email || `${roleKey}@foodbridge.org`,
+        role: roleKey,
+        org: body?.org || seed.org,
+      },
     };
   }
 
-  // POST /api/users
-  if (path === "/api/users" && method === "POST") {
+  // POST /api/users or /api/users/signup
+  if ((path === "/api/users" || path === "/api/users/signup") && method === "POST") {
     return {
-      id: Date.now(),
-      name: body?.name || "New Member",
-      role: body?.role || "donor",
-      org: body?.org || "Community Partner",
+      token: DEMO_OFFLINE_TOKEN,
+      user: {
+        id: Date.now(),
+        name: body?.name || "New Member",
+        email: body?.email || "member@foodbridge.org",
+        role: body?.role || "donor",
+        org: body?.org || "Community Partner",
+      },
     };
+  }
+
+  // GET /api/users/me
+  if (path === "/api/users/me" && method === "GET") {
+    const matched = Object.values(SEED_USERS).find((u) => String(u.id) === String(userId)) || SEED_USERS.donor;
+    return { user: matched };
   }
 
   // GET /api/users
@@ -345,10 +432,41 @@ function handleLocalMockApi(path, method, body, userId) {
     return Object.values(SEED_USERS);
   }
 
+  // POST /api/certificates
+  if (path === "/api/certificates" && method === "POST") {
+    const cert = {
+      id: `FB-${String(body?.lanternId || "hope").toUpperCase()}-${Date.now().toString().slice(-6)}`,
+      name: body?.name || "Community Contributor",
+      lanternId: body?.lanternId || "hope",
+      role: body?.role || "donor",
+      issuedAt: new Date().toISOString(),
+    };
+    try {
+      const existing = JSON.parse(localStorage.getItem("fb_certificates") || "[]");
+      existing.unshift(cert);
+      localStorage.setItem("fb_certificates", JSON.stringify(existing.slice(0, 20)));
+    } catch (_e) {}
+    return { certificate: cert, verified: true };
+  }
+
+  // GET /api/users/partners
+  if (path === "/api/users/partners" || path === "/api/users") {
+    return {
+      data: Object.values(SEED_USERS).map((u) => ({ id: u.id, name: u.name, role: u.role, org: u.org })),
+    };
+  }
+
+  // POST /api/volunteer-alerts
+  if (path === "/api/volunteer-alerts" && method === "POST") {
+    return { ok: true, notified: true, listingId: body?.listingId };
+  }
+
   // GET /api/impact/monthly or /summary
   if (path.includes("/api/impact")) {
     const now = Date.now();
-    const collectedAndDistributed = listings.filter((l) => l.status === "collected" || l.status === "distributed");
+    const collectedAndDistributed = listings.filter((l) =>
+      ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff", "delivered", "distributed"].includes(l.status)
+    );
     const totalMeals = collectedAndDistributed.reduce((sum, l) => sum + (l.meals || 0), 0);
     const availableCount = listings.filter((l) => l.status === "available" && (!l.expires_at || new Date(l.expires_at).getTime() > now)).length;
     const activeCount = availableCount + listings.filter((l) => l.status === "claimed").length;
@@ -390,7 +508,8 @@ function handleLocalMockApi(path, method, body, userId) {
 /* -------------------------------------------------------------------------- */
 
 export async function fetchListings() {
-  return apiCall("/api/listings");
+  const res = await apiCall("/api/listings");
+  return adaptListingsResponse(res).listings;
 }
 
 export async function createListing(data, user) {
@@ -399,42 +518,203 @@ export async function createListing(data, user) {
     title: data.title,
     meals: Number(data.meals),
     pickupAddress: data.pickupAddress || data.pickup_address,
+    pickupLatitude: data.pickupLatitude ?? undefined,
+    pickupLongitude: data.pickupLongitude ?? undefined,
     notes: data.notes || null,
     expiresInMinutes: mins,
   };
-  return apiCall("/api/listings", {
+  const created = await apiCall("/api/listings", {
     method: "POST",
     body: payload,
     userId: user?.id || 1,
   });
+  return adaptListing(created);
+}
+
+export async function acceptNgoListing(id, payload, user) {
+  try {
+    const updated = await apiCall(`/api/listings/${id}/accept-ngo`, {
+      method: "POST",
+      body: payload,
+      userId: user?.id || 3,
+    });
+    return adaptListing(updated);
+  } catch (err) {
+    if (err.status === 404) {
+      return adaptListing(handleLocalMockApi(`/api/listings/${id}/accept-ngo`, "POST", payload, user?.id || 3));
+    }
+    throw err;
+  }
 }
 
 export async function claimListing(id, user) {
-  return apiCall(`/api/listings/${id}/claim`, {
+  const updated = await apiCall(`/api/listings/${id}/claim`, {
     method: "POST",
     userId: user?.id || 2,
   });
+  return adaptListing(updated);
+}
+
+export async function arriveListing(id, user) {
+  try {
+    const updated = await apiCall(`/api/listings/${id}/arrive`, {
+      method: "POST",
+      userId: user?.id || 2,
+    });
+    return adaptListing(updated);
+  } catch (err) {
+    if (err.status === 404) {
+      return adaptListing(handleLocalMockApi(`/api/listings/${id}/arrive`, "POST", {}, user?.id || 2));
+    }
+    throw err;
+  }
 }
 
 export async function collectListing(id, user) {
-  return apiCall(`/api/listings/${id}/collect`, {
+  const updated = await apiCall(`/api/listings/${id}/collect`, {
     method: "POST",
     userId: user?.id || 2,
   });
+  return adaptListing(updated);
+}
+
+export async function startDeliveryListing(id, user) {
+  try {
+    const updated = await apiCall(`/api/listings/${id}/start-delivery`, {
+      method: "POST",
+      userId: user?.id || 2,
+    });
+    return adaptListing(updated);
+  } catch (err) {
+    if (err.status === 404) {
+      return adaptListing(handleLocalMockApi(`/api/listings/${id}/start-delivery`, "POST", {}, user?.id || 2));
+    }
+    throw err;
+  }
+}
+
+export async function arriveDropoffListing(id, user) {
+  try {
+    const updated = await apiCall(`/api/listings/${id}/arrive-dropoff`, {
+      method: "POST",
+      userId: user?.id || 2,
+    });
+    return adaptListing(updated);
+  } catch (err) {
+    if (err.status === 404) {
+      return adaptListing(handleLocalMockApi(`/api/listings/${id}/arrive-dropoff`, "POST", {}, user?.id || 2));
+    }
+    throw err;
+  }
+}
+
+export async function deliverListing(id, user) {
+  try {
+    const updated = await apiCall(`/api/listings/${id}/deliver`, {
+      method: "POST",
+      userId: user?.id || 2,
+    });
+    return adaptListing(updated);
+  } catch (err) {
+    if (err.status === 404) {
+      return adaptListing(handleLocalMockApi(`/api/listings/${id}/deliver`, "POST", {}, user?.id || 2));
+    }
+    throw err;
+  }
 }
 
 export async function distributeListing(id, user) {
-  return apiCall(`/api/listings/${id}/distribute`, {
+  const updated = await apiCall(`/api/listings/${id}/distribute`, {
     method: "POST",
     userId: user?.id || 3,
   });
+  return adaptListing(updated);
+}
+
+export async function notifyVolunteersForListing(listingId, user) {
+  try {
+    return await apiCall("/api/volunteer-alerts", {
+      method: "POST",
+      body: { listingId },
+      userId: user?.id || 3,
+    });
+  } catch (err) {
+    if (err.status === 404) {
+      return { ok: true, notified: true, listingId };
+    }
+    throw err;
+  }
+}
+
+export async function issueLanternCertificate({ name, lanternId, role }) {
+  try {
+    const res = await apiCall("/api/certificates", {
+      method: "POST",
+      body: { name, lanternId, role },
+    });
+    return res?.certificate || res;
+  } catch (err) {
+    if (err.status === 404) {
+      const localRes = handleLocalMockApi("/api/certificates", "POST", { name, lanternId, role }, "1");
+      return localRes.certificate;
+    }
+    throw err;
+  }
+}
+
+const geocodeCache = new Map();
+let lastGeocodeRequestAt = 0;
+
+export async function reverseGeocodeCoords(lat, lng) {
+  const numLat = Number(lat);
+  const numLng = Number(lng);
+  const cacheKey = `${numLat.toFixed(4)},${numLng.toFixed(4)}`;
+
+  if (geocodeCache.has(cacheKey)) {
+    return geocodeCache.get(cacheKey);
+  }
+
+  // Enforce >= 1000ms spacing between Nominatim-backed reverse geocode calls
+  const elapsed = Date.now() - lastGeocodeRequestAt;
+  if (elapsed < 1000) {
+    await new Promise((resolve) => setTimeout(resolve, 1000 - elapsed));
+  }
+  lastGeocodeRequestAt = Date.now();
+
+  try {
+    const res = await fetch(`${API_BASE}/api/map/reverse?lat=${encodeURIComponent(numLat)}&lng=${encodeURIComponent(numLng)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.address) {
+        geocodeCache.set(cacheKey, data.address);
+        return data.address;
+      }
+    }
+  } catch (_e) {}
+
+  try {
+    const nom = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(numLat)}&lon=${encodeURIComponent(numLng)}`,
+      { headers: { "Accept-Language": "en" } }
+    );
+    if (nom.ok) {
+      const data = await nom.json();
+      if (data?.display_name) {
+        geocodeCache.set(cacheKey, data.display_name);
+        return data.display_name;
+      }
+    }
+  } catch (_e) {}
+
+  return `${numLat.toFixed(5)}, ${numLng.toFixed(5)}`;
 }
 
 export async function cancelListing(id, user) {
-  return apiCall(`/api/listings/${id}/cancel`, {
+  const updated = await apiCall(`/api/listings/${id}/cancel`, {
     method: "POST",
     userId: user?.id || 1,
   });
+  return adaptListing(updated);
 }
 
 export async function loginUser(credentials) {
@@ -445,20 +725,32 @@ export async function loginUser(credentials) {
 }
 
 export async function registerUser(userData) {
-  return apiCall("/api/users", {
+  return apiCall("/api/users/signup", {
     method: "POST",
     body: userData,
   });
 }
 
+export async function fetchCurrentUser() {
+  return apiCall("/api/users/me");
+}
+
 export async function fetchImpactSummary() {
-  return apiCall("/api/impact/summary");
+  const res = await apiCall("/api/impact/summary");
+  return adaptImpactSummary(res);
 }
 
 export async function fetchMonthlyImpact() {
-  return apiCall("/api/impact/monthly");
+  const res = await apiCall("/api/impact/monthly");
+  return adaptMonthlyImpact(res);
 }
 
 export async function fetchAuditSummary() {
-  return apiCall("/api/audits/summary");
+  const res = await apiCall("/api/audits/summary");
+  return adaptAuditSummary(res);
+}
+
+export async function fetchPartners() {
+  const res = await apiCall("/api/users/partners");
+  return Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
 }

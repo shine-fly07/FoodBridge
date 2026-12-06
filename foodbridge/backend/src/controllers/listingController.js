@@ -1,17 +1,65 @@
 import { z } from "zod";
 import { pool } from "../config/db.js";
 import { AppError } from "../middleware/errors.js";
+import { FIELD_LIMITS, buildShortAddressLabel } from "../../../shared/fieldLimits.js";
 
 // Canonical environmental conversion constants (FAO-derived)
 const KG_PER_MEAL = 0.40;
 const CO2E_PER_KG_WASTE = 2.50;
 
 export const createListingSchema = z.object({
-  title: z.string().trim().min(3, "Title must be at least 3 characters").max(80),
-  meals: z.coerce.number().int().min(1, "Meals must be an integer >= 1"),
-  pickupAddress: z.string().trim().min(5, "Pickup address is required").max(160),
-  notes: z.string().trim().max(500).optional().nullable(),
-  expiresInMinutes: z.coerce.number().int().min(15, "Expiry must be at least 15 minutes").max(1440, "Expiry cannot exceed 24 hours"),
+  title: z
+    .string()
+    .trim()
+    .min(
+      FIELD_LIMITS.listingTitleMin,
+      `Enter a description of at least ${FIELD_LIMITS.listingTitleMin} characters.`
+    )
+    .max(
+      FIELD_LIMITS.listingTitleMax,
+      `Keep the description under ${FIELD_LIMITS.listingTitleMax} characters.`
+    ),
+  meals: z.coerce.number().int("Enter a whole number of portions.").min(1, "Enter at least 1 portion."),
+  pickupAddress: z
+    .string()
+    .trim()
+    .min(
+      FIELD_LIMITS.listingAddressMin,
+      `Enter a pickup address of at least ${FIELD_LIMITS.listingAddressMin} characters.`
+    )
+    .max(
+      FIELD_LIMITS.listingAddressMax,
+      `Keep the pickup address under ${FIELD_LIMITS.listingAddressMax} characters.`
+    ),
+  pickupLatitude: z.coerce.number().min(-90).max(90).optional().nullable(),
+  pickupLongitude: z.coerce.number().min(-180).max(180).optional().nullable(),
+  notes: z
+    .string()
+    .trim()
+    .max(FIELD_LIMITS.listingNotesMax, `Keep notes under ${FIELD_LIMITS.listingNotesMax} characters.`)
+    .optional()
+    .nullable(),
+  expiresInMinutes: z.coerce
+    .number()
+    .int("Choose a valid holding window.")
+    .min(FIELD_LIMITS.listingExpiresMin, "Set a holding window of at least 15 minutes.")
+    .max(FIELD_LIMITS.listingExpiresMax, "Holding window cannot exceed 24 hours."),
+});
+
+export const acceptNgoSchema = z.object({
+  dropoffAddress: z
+    .string()
+    .trim()
+    .min(
+      FIELD_LIMITS.dropoffAddressMin,
+      `Enter a drop-off address of at least ${FIELD_LIMITS.dropoffAddressMin} characters.`
+    )
+    .max(
+      FIELD_LIMITS.dropoffAddressMax,
+      `Keep the drop-off address under ${FIELD_LIMITS.dropoffAddressMax} characters.`
+    ),
+  dropoffLatitude: z.coerce.number().min(-90).max(90).optional().nullable(),
+  dropoffLongitude: z.coerce.number().min(-180).max(180).optional().nullable(),
 });
 
 // Urgency calculator: green >= 2h, yellow 1-2h, red < 1h, expired <= 0
@@ -28,6 +76,13 @@ function formatListingRow(r, now = Date.now()) {
     title: r.title,
     meals: Number(r.meals),
     pickupAddress: r.pickup_address,
+    pickupShortLabel: r.pickup_short_label || buildShortAddressLabel(r.pickup_address),
+    dropoffAddress: r.dropoff_address || null,
+    dropoffShortLabel: r.dropoff_short_label || (r.dropoff_address ? buildShortAddressLabel(r.dropoff_address) : null),
+    pickupLatitude: r.pickup_latitude != null ? Number(r.pickup_latitude) : null,
+    pickupLongitude: r.pickup_longitude != null ? Number(r.pickup_longitude) : null,
+    dropoffLatitude: r.dropoff_latitude != null ? Number(r.dropoff_latitude) : null,
+    dropoffLongitude: r.dropoff_longitude != null ? Number(r.dropoff_longitude) : null,
     notes: r.notes || null,
     expiresAt: r.expires_at,
     status: r.status,
@@ -37,31 +92,40 @@ function formatListingRow(r, now = Date.now()) {
       id: r.donor_id,
       name: r.donor_name || "Food Donor",
       org: r.donor_org || null,
+      phone: r.donor_phone || null,
     },
     volunteer: r.volunteer_id
       ? {
           id: r.volunteer_id,
           name: r.volunteer_name || "Courier",
+          phone: r.volunteer_phone || null,
         }
       : null,
     ngo: r.ngo_id
       ? {
           id: r.ngo_id,
           org: r.ngo_org || "Community Shelter",
+          name: r.ngo_name || null,
+          phone: r.ngo_phone || null,
         }
       : null,
     createdAt: r.created_at,
+    acceptedAt: r.accepted_at || null,
     claimedAt: r.claimed_at || null,
+    arrivedAtPickupAt: r.arrived_at_pickup_at || null,
     collectedAt: r.collected_at || null,
+    outForDeliveryAt: r.out_for_delivery_at || null,
+    arrivedAtDropoffAt: r.arrived_at_dropoff_at || null,
+    deliveredAt: r.delivered_at || null,
     distributedAt: r.distributed_at || null,
   };
 }
 
 const SELECT_BASE = `
   SELECT l.*,
-         d.name AS donor_name, d.org AS donor_org,
-         v.name AS volunteer_name,
-         n.name AS ngo_name, n.org AS ngo_org
+         d.name AS donor_name, d.org AS donor_org, d.phone AS donor_phone,
+         v.name AS volunteer_name, v.phone AS volunteer_phone,
+         n.name AS ngo_name, n.org AS ngo_org, n.phone AS ngo_phone
   FROM listings l
   JOIN users d ON d.id = l.donor_id
   LEFT JOIN users v ON v.id = l.volunteer_id
@@ -121,19 +185,66 @@ export async function listListings(req, res, next) {
  * Create a new surplus food batch (Donor only).
  */
 export async function createListing(req, res, next) {
-  const { title, meals, pickupAddress, notes, expiresInMinutes } = req.body;
+  const { title, meals, pickupAddress, notes, expiresInMinutes, pickupLatitude, pickupLongitude } = req.body;
 
   try {
     const mins = Number(expiresInMinutes);
+    const pickupShortLabel = buildShortAddressLabel(pickupAddress);
     const { rows } = await pool.query(
-      `INSERT INTO listings (donor_id, title, meals, pickup_address, notes, expires_at)
-       VALUES ($1, $2, $3, $4, $5, now() + ($6 || ' minutes')::interval)
+      `INSERT INTO listings (donor_id, title, meals, pickup_address, pickup_short_label, notes, expires_at, pickup_latitude, pickup_longitude)
+       VALUES ($1, $2, $3, $4, $5, $6, now() + make_interval(mins => $7::int), $8, $9)
        RETURNING *`,
-      [req.user.id, title, meals, pickupAddress, notes || null, String(mins)]
+      [
+        req.user.id,
+        title,
+        meals,
+        pickupAddress,
+        pickupShortLabel,
+        notes || null,
+        mins,
+        pickupLatitude ?? null,
+        pickupLongitude ?? null,
+      ]
     );
 
     const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [rows[0].id]);
     res.status(201).json(formatListingRow(fullRow.rows[0]));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * NGO accepts an available donation and sets drop-off address/pin.
+ */
+export async function acceptNgoListing(req, res, next) {
+  const listingId = Number(req.params.id);
+  const { dropoffAddress, dropoffLatitude, dropoffLongitude } = req.body || {};
+
+  try {
+    const dropoffShortLabel = buildShortAddressLabel(dropoffAddress);
+    const { rowCount } = await pool.query(
+      `UPDATE listings
+       SET status = 'accepted', ngo_id = $2, dropoff_address = $3, dropoff_short_label = $4,
+           dropoff_latitude = $5, dropoff_longitude = $6, accepted_at = now(), updated_at = now()
+       WHERE id = $1 AND status = 'available' AND expires_at > now()
+       RETURNING *`,
+      [listingId, req.user.id, dropoffAddress, dropoffShortLabel, dropoffLatitude ?? null, dropoffLongitude ?? null]
+    );
+
+    if (rowCount === 0) {
+      const check = await pool.query("SELECT id, status, expires_at FROM listings WHERE id = $1", [listingId]);
+      if (!check.rows || check.rows.length === 0) {
+        throw new AppError("NOT_FOUND", 404, "Listing not found.");
+      }
+      if (new Date(check.rows[0].expires_at).getTime() <= Date.now()) {
+        throw new AppError("EXPIRED", 409, "This listing has expired and can no longer be accepted.");
+      }
+      throw new AppError("CONFLICT", 409, "Donation is no longer available for NGO acceptance.");
+    }
+
+    const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
+    res.json(formatListingRow(fullRow.rows[0]));
   } catch (err) {
     next(err);
   }
@@ -150,7 +261,7 @@ export async function claimListing(req, res, next) {
     const { rows, rowCount } = await pool.query(
       `UPDATE listings
        SET status = 'claimed', volunteer_id = $2, claimed_at = now(), updated_at = now()
-       WHERE id = $1 AND status = 'available' AND expires_at > now()
+       WHERE id = $1 AND ((status = 'available') OR (status = 'accepted' AND volunteer_id IS NULL)) AND expires_at > now()
        RETURNING *`,
       [listingId, req.user.id]
     );
@@ -161,7 +272,7 @@ export async function claimListing(req, res, next) {
         throw new AppError("NOT_FOUND", 404, "Listing not found.");
       }
       const item = check.rows[0];
-      if (item.status !== "available") {
+      if (item.status !== "available" && item.status !== "accepted") {
         throw new AppError("ALREADY_CLAIMED", 409, "This listing has already been claimed by another courier.");
       }
       if (new Date(item.expires_at).getTime() <= Date.now()) {
@@ -170,6 +281,35 @@ export async function claimListing(req, res, next) {
       throw new AppError("CONFLICT", 409, "Could not claim listing due to state conflict.");
     }
 
+    const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
+    res.json(formatListingRow(fullRow.rows[0]));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Volunteer arrives at pickup dock.
+ */
+export async function arriveListing(req, res, next) {
+  const listingId = Number(req.params.id);
+  try {
+    const check = await pool.query("SELECT id, status, volunteer_id FROM listings WHERE id = $1", [listingId]);
+    if (!check.rows?.length) throw new AppError("NOT_FOUND", 404, "Listing not found.");
+    const item = check.rows[0];
+    if (!["claimed", "accepted"].includes(item.status)) {
+      throw new AppError("INVALID_STATE", 409, "Listing must be claimed before marking arrival.");
+    }
+    if (item.volunteer_id !== req.user.id) {
+      throw new AppError("NOT_OWNER", 403, "Only the claiming courier can mark arrival.");
+    }
+
+    await pool.query(
+      `UPDATE listings
+       SET status = 'arrived_at_pickup', arrived_at_pickup_at = now(), updated_at = now()
+       WHERE id = $1 AND volunteer_id = $2`,
+      [listingId, req.user.id]
+    );
     const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
     res.json(formatListingRow(fullRow.rows[0]));
   } catch (err) {
@@ -190,7 +330,7 @@ export async function collectListing(req, res, next) {
     }
     const item = check.rows[0];
 
-    if (item.status !== "claimed") {
+    if (!["claimed", "accepted", "arrived_at_pickup"].includes(item.status)) {
       throw new AppError("INVALID_STATE", 409, "Listing must be claimed before it can be collected.");
     }
 
@@ -198,14 +338,101 @@ export async function collectListing(req, res, next) {
       throw new AppError("NOT_OWNER", 403, "Only the courier who claimed this delivery can mark it collected.");
     }
 
-    const { rows } = await pool.query(
+    await pool.query(
       `UPDATE listings
        SET status = 'collected', collected_at = now(), updated_at = now()
-       WHERE id = $1 AND status = 'claimed' AND volunteer_id = $2
+       WHERE id = $1 AND status IN ('claimed', 'accepted', 'arrived_at_pickup') AND volunteer_id = $2
        RETURNING *`,
       [listingId, req.user.id]
     );
 
+    const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
+    res.json(formatListingRow(fullRow.rows[0]));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Volunteer starts transit toward NGO drop-off.
+ */
+export async function startDeliveryListing(req, res, next) {
+  const listingId = Number(req.params.id);
+  try {
+    const check = await pool.query("SELECT id, status, volunteer_id FROM listings WHERE id = $1", [listingId]);
+    if (!check.rows?.length) throw new AppError("NOT_FOUND", 404, "Listing not found.");
+    const item = check.rows[0];
+    if (!["collected", "picked_up"].includes(item.status)) {
+      throw new AppError("INVALID_STATE", 409, "Listing must be collected before starting delivery.");
+    }
+    if (item.volunteer_id !== req.user.id) {
+      throw new AppError("NOT_OWNER", 403, "Only the assigned courier can start delivery.");
+    }
+
+    await pool.query(
+      `UPDATE listings
+       SET status = 'out_for_delivery', out_for_delivery_at = now(), updated_at = now()
+       WHERE id = $1 AND volunteer_id = $2`,
+      [listingId, req.user.id]
+    );
+    const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
+    res.json(formatListingRow(fullRow.rows[0]));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Volunteer arrives at NGO drop-off location.
+ */
+export async function arriveDropoffListing(req, res, next) {
+  const listingId = Number(req.params.id);
+  try {
+    const check = await pool.query("SELECT id, status, volunteer_id FROM listings WHERE id = $1", [listingId]);
+    if (!check.rows?.length) throw new AppError("NOT_FOUND", 404, "Listing not found.");
+    const item = check.rows[0];
+    if (item.status !== "out_for_delivery") {
+      throw new AppError("INVALID_STATE", 409, "Listing must be out for delivery before arriving at drop-off.");
+    }
+    if (item.volunteer_id !== req.user.id) {
+      throw new AppError("NOT_OWNER", 403, "Only the assigned courier can mark arrival at drop-off.");
+    }
+
+    await pool.query(
+      `UPDATE listings
+       SET status = 'arrived_at_dropoff', arrived_at_dropoff_at = now(), updated_at = now()
+       WHERE id = $1 AND volunteer_id = $2`,
+      [listingId, req.user.id]
+    );
+    const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
+    res.json(formatListingRow(fullRow.rows[0]));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Volunteer marks delivery dropped off.
+ */
+export async function deliverListing(req, res, next) {
+  const listingId = Number(req.params.id);
+  try {
+    const check = await pool.query("SELECT id, status, volunteer_id FROM listings WHERE id = $1", [listingId]);
+    if (!check.rows?.length) throw new AppError("NOT_FOUND", 404, "Listing not found.");
+    const item = check.rows[0];
+    if (!["out_for_delivery", "arrived_at_dropoff", "collected", "picked_up"].includes(item.status)) {
+      throw new AppError("INVALID_STATE", 409, "Listing cannot be marked delivered in its current state.");
+    }
+    if (item.volunteer_id !== req.user.id) {
+      throw new AppError("NOT_OWNER", 403, "Only the assigned courier can mark delivery completed.");
+    }
+
+    await pool.query(
+      `UPDATE listings
+       SET status = 'delivered', delivered_at = now(), updated_at = now()
+       WHERE id = $1 AND volunteer_id = $2`,
+      [listingId, req.user.id]
+    );
     const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
     res.json(formatListingRow(fullRow.rows[0]));
   } catch (err) {
@@ -220,24 +447,50 @@ export async function distributeListing(req, res, next) {
   const listingId = Number(req.params.id);
 
   try {
-    const check = await pool.query("SELECT id, status FROM listings WHERE id = $1", [listingId]);
+    const check = await pool.query("SELECT id, status, ngo_id FROM listings WHERE id = $1", [listingId]);
     if (!check.rows || check.rows.length === 0) {
       throw new AppError("NOT_FOUND", 404, "Listing not found.");
     }
-    if (check.rows[0].status !== "collected") {
+    const item = check.rows[0];
+    if (item.ngo_id && item.ngo_id !== req.user.id) {
+      throw new AppError("NOT_OWNER", 403, "Only the NGO that accepted this delivery can confirm distribution.");
+    }
+    if (!["collected", "picked_up", "arrived_at_dropoff", "delivered"].includes(item.status)) {
       throw new AppError("INVALID_STATE", 409, "Food must be marked collected by courier before shelter distribution.");
     }
 
-    const { rows } = await pool.query(
+    await pool.query(
       `UPDATE listings
        SET status = 'distributed', ngo_id = $2, distributed_at = now(), updated_at = now()
-       WHERE id = $1 AND status = 'collected'
+       WHERE id = $1 AND status IN ('collected', 'picked_up', 'arrived_at_dropoff', 'delivered')
        RETURNING *`,
       [listingId, req.user.id]
     );
 
     const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
     res.json(formatListingRow(fullRow.rows[0]));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Broadcast alert to volunteer couriers for an NGO-accepted listing.
+ */
+export async function notifyVolunteers(req, res, next) {
+  try {
+    const listingId = Number(req.body?.listingId);
+    if (!Number.isInteger(listingId) || listingId < 1) {
+      return next(new AppError("VALIDATION_ERROR", 400, "Valid listingId is required."));
+    }
+    const check = await pool.query("SELECT id, ngo_id FROM listings WHERE id = $1", [listingId]);
+    if (!check.rows || check.rows.length === 0) {
+      throw new AppError("NOT_FOUND", 404, "Listing not found.");
+    }
+    if (check.rows[0].ngo_id && check.rows[0].ngo_id !== req.user.id) {
+      throw new AppError("NOT_OWNER", 403, "Only the assigned NGO can alert volunteers for this listing.");
+    }
+    res.json({ ok: true, notified: true, listingId });
   } catch (err) {
     next(err);
   }
@@ -288,11 +541,11 @@ export async function pipelineSummary(_req, res, next) {
     const { rows } = await pool.query(
       `SELECT
          COUNT(*) FILTER (WHERE status = 'available' AND expires_at > now())::int AS available,
-         COUNT(*) FILTER (WHERE status = 'claimed')::int AS claimed,
-         COUNT(*) FILTER (WHERE status = 'collected')::int AS collected,
-         COUNT(*) FILTER (WHERE status = 'distributed')::int AS distributed,
-         (COUNT(*) FILTER (WHERE status = 'available' AND expires_at > now()) + COUNT(*) FILTER (WHERE status = 'claimed'))::int AS active_listings,
-         COALESCE(SUM(meals) FILTER (WHERE status IN ('collected', 'distributed')), 0)::int AS meals_diverted
+         COUNT(*) FILTER (WHERE status IN ('claimed', 'accepted', 'arrived_at_pickup'))::int AS claimed,
+         COUNT(*) FILTER (WHERE status IN ('collected', 'picked_up', 'out_for_delivery', 'arrived_at_dropoff'))::int AS collected,
+         COUNT(*) FILTER (WHERE status IN ('delivered', 'distributed'))::int AS distributed,
+         (COUNT(*) FILTER (WHERE status = 'available' AND expires_at > now()) + COUNT(*) FILTER (WHERE status IN ('claimed', 'accepted', 'arrived_at_pickup')))::int AS active_listings,
+         COALESCE(SUM(meals) FILTER (WHERE status IN ('collected', 'picked_up', 'out_for_delivery', 'arrived_at_dropoff', 'delivered', 'distributed')), 0)::int AS meals_diverted
        FROM listings`
     );
 
@@ -331,7 +584,7 @@ export async function monthlyImpact(req, res, next) {
       `SELECT COALESCE(SUM(l.meals), 0)::int AS meals,
               COUNT(*)::int AS listings
        FROM listings l
-       WHERE l.status IN ('collected', 'distributed')
+       WHERE l.status IN ('collected', 'picked_up', 'out_for_delivery', 'arrived_at_dropoff', 'delivered', 'distributed')
          AND l.collected_at >= date_trunc('month', now())
          AND ($1::int IS NULL OR l.donor_id = $1)`,
       [Number.isInteger(donorId) ? donorId : null]

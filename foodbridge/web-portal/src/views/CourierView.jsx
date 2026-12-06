@@ -1,148 +1,172 @@
 import React, { useState } from "react";
-import { Truck, MapPin, CheckCircle2, Clock, PackageCheck, AlertTriangle } from "lucide-react";
+import { Truck } from "lucide-react";
 import { ListingCard } from "../components/ListingCard";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Button } from "../components/ui/Button";
-import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
+import { DeliveryMapModal } from "../components/map/DeliveryMapModal";
 import { useAuth } from "../context/AuthContext";
 
-export function CourierView({ listings, onAction }) {
+export function CourierView({ listings, loading = false, onAction }) {
   const { currentUser, activeRole, setActiveRole } = useAuth();
-  const [filter, setFilter] = useState("available"); // "available" | "my_pickups" | "all"
+  const [filter, setFilter] = useState("available");
+  const [mapListing, setMapListing] = useState(null);
 
   const isVolunteer = activeRole === "volunteer";
 
-  const availableListings = listings.filter((l) => l.status === "available");
-  const myPickups = listings.filter((l) => l.status === "claimed");
-  const inTransit = listings.filter((l) => l.status === "collected");
-  const completed = listings.filter((l) => l.status === "distributed");
+  const availableListings = listings.filter(
+    (l) => l.status === "available" || (l.status === "accepted" && !l.volunteer?.id)
+  );
+  const acceptedListings = listings.filter(
+    (l) => ["accepted", "claimed", "arrived_at_pickup"].includes(l.status) && l.volunteer?.id
+  );
+  const inTransitListings = listings.filter((l) =>
+    ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff"].includes(l.status)
+  );
+  const completed = listings.filter((l) => ["delivered", "distributed"].includes(l.status));
+  const mealsDelivered = completed.reduce((sum, l) => sum + (Number(l.meals) || 0), 0);
 
   const displayedListings =
     filter === "available"
       ? availableListings
       : filter === "my_pickups"
-      ? [...myPickups, ...inTransit]
+      ? [...acceptedListings, ...inTransitListings]
       : listings;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--color-border)]">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold font-['Quicksand'] bg-[var(--color-mustard-alpha)] text-[var(--color-mustard-dark)]">
-              Volunteer Courier Network
-            </span>
-          </div>
-          <h1 className="font-['Fraunces'] text-2xl sm:text-3xl font-extrabold text-[var(--color-forest-text)]">
-            Urgent Pickup &amp; Transit Board
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--border)]">
+        <div className="space-y-1.5">
+          <span className="inline-flex px-2.5 py-0.5 rounded-[8px] text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] border border-[var(--border)]">
+            Delivery partner network
+          </span>
+          <h1 className="font-display text-3xl sm:text-[36px] font-bold text-[var(--text)] leading-tight">
+            Courier dispatch board
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--color-text-muted)] mt-1">
-            Claim nearby campus food surplus, confirm collection at the kitchen dock, and deliver to community shelters.
+          <p className="text-sm text-[var(--text-secondary)] max-w-[70ch]">
+            Claim nearby surplus pickups, log collection at the kitchen dock, and complete shelter drop-off.
           </p>
         </div>
 
         {!isVolunteer && (
           <Button
             size="sm"
-            variant="mango"
+            variant="secondary"
             onClick={() => setActiveRole("volunteer")}
-            className="self-start sm:self-auto font-bold"
+            className="self-start sm:self-auto"
           >
-            Switch to Courier Mode
+            Switch to courier view
           </Button>
         )}
       </div>
 
-      {/* Courier Stats Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Card className="p-4 bg-[var(--color-bg-surface)] border-[var(--color-border)]">
-          <div className="text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-1">
-            Available to Claim
+        <Card className="p-4 bg-[var(--surface)] border-[var(--border)]">
+          <div className="text-xs font-semibold text-[var(--text-secondary)] mb-1">
+            Open pickups
           </div>
-          <div className="font-['Fraunces'] text-2xl sm:text-3xl font-bold text-[var(--color-leaf-green)]">
+          <div className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
             {availableListings.length}
           </div>
-          <div className="text-[11px] text-[var(--color-text-muted)] mt-0.5">Urgent campus batches</div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1">Ready for claim</div>
         </Card>
 
-        <Card className="p-4 bg-[var(--color-bg-surface)] border-[var(--color-border)]">
-          <div className="text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-1">
-            Claimed / En Route
+        <Card className="p-4 bg-[var(--surface)] border-[var(--border)]">
+          <div className="text-xs font-semibold text-[var(--text-secondary)] mb-1">
+            En route to dock
           </div>
-          <div className="font-['Fraunces'] text-2xl sm:text-3xl font-bold text-[var(--color-mustard-dark)]">
-            {myPickups.length}
+          <div className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
+            {acceptedListings.length}
           </div>
-          <div className="text-[11px] text-[var(--color-text-muted)] mt-0.5">Head to kitchen dock</div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1">Assigned pickups</div>
         </Card>
 
-        <Card className="p-4 bg-[var(--color-bg-surface)] border-[var(--color-border)]">
-          <div className="text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-1">
-            Collected / In Transit
+        <Card className="p-4 bg-[var(--surface)] border-[var(--border)]">
+          <div className="text-xs font-semibold text-[var(--text-secondary)] mb-1">
+            In transit
           </div>
-          <div className="font-['Fraunces'] text-2xl sm:text-3xl font-bold text-purple-700">
-            {inTransit.length}
+          <div className="font-display text-2xl sm:text-3xl font-bold text-[var(--text)]">
+            {inTransitListings.length}
           </div>
-          <div className="text-[11px] text-[var(--color-text-muted)] mt-0.5">En route to shelter</div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1">Heading to shelter</div>
         </Card>
 
-        <Card className="p-4 bg-[var(--color-bg-surface)] border-[var(--color-border)]">
-          <div className="text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-1">
-            Completed Rescues
+        <Card className="p-4 bg-[var(--surface)] border-[var(--border)]">
+          <div className="text-xs font-semibold text-[var(--text-secondary)] mb-1">
+            Meals delivered
           </div>
-          <div className="font-['Fraunces'] text-2xl sm:text-3xl font-bold text-emerald-800">
-            {completed.length}
+          <div className="inline-flex px-2.5 py-0.5 rounded-[8px] bg-[var(--accent)] text-[var(--accent-text)] font-display text-2xl font-bold">
+            {mealsDelivered.toLocaleString()}
           </div>
-          <div className="text-[11px] text-[var(--color-text-muted)] mt-0.5">Delivered to shelters</div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1">
+            {completed.length} completed orders
+          </div>
         </Card>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex items-center justify-between gap-4 flex-wrap pb-2">
-        <div className="inline-flex p-1 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)] border border-[var(--color-border)] text-xs font-bold font-['Quicksand']">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="inline-flex flex-wrap p-1 rounded-[8px] bg-[var(--secondary-soft)] border border-[var(--border)] text-xs font-semibold">
           <button
+            type="button"
             onClick={() => setFilter("available")}
-            className={`px-3 py-1.5 rounded-[var(--radius-sm)] transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors cursor-pointer ${
               filter === "available"
-                ? "bg-[var(--color-leaf-green)] text-white shadow-xs"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+                ? "bg-[var(--primary-button)] text-[var(--text-on-primary)]"
+                : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
             }`}
           >
-            <span>Available for Pickup ({availableListings.length})</span>
+            Available ({availableListings.length})
           </button>
           <button
+            type="button"
             onClick={() => setFilter("my_pickups")}
-            className={`px-3 py-1.5 rounded-[var(--radius-sm)] transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors cursor-pointer ${
               filter === "my_pickups"
-                ? "bg-[var(--color-leaf-green)] text-white shadow-xs"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+                ? "bg-[var(--primary-button)] text-[var(--text-on-primary)]"
+                : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
             }`}
           >
-            <span>My Active Deliveries ({myPickups.length + inTransit.length})</span>
+            Active deliveries ({acceptedListings.length + inTransitListings.length})
           </button>
           <button
+            type="button"
             onClick={() => setFilter("all")}
-            className={`px-3 py-1.5 rounded-[var(--radius-sm)] transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors cursor-pointer ${
               filter === "all"
-                ? "bg-[var(--color-leaf-green)] text-white shadow-xs"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+                ? "bg-[var(--primary-button)] text-[var(--text-on-primary)]"
+                : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
             }`}
           >
-            <span>All Batches ({listings.length})</span>
+            All batches ({listings.length})
           </button>
         </div>
       </div>
 
-      {/* Listings Grid */}
-      {displayedListings.length === 0 ? (
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="fb-card p-6 space-y-3 animate-pulse">
+              <div className="h-5 w-3/4 bg-[var(--secondary-soft)] rounded-[8px]" />
+              <div className="h-4 w-24 bg-[var(--secondary-soft)] rounded-[8px]" />
+              <div className="h-3 w-full bg-[var(--secondary-soft)] rounded-[8px]" />
+            </div>
+          ))}
+        </div>
+      ) : displayedListings.length === 0 ? (
         <EmptyState
           icon={Truck}
-          title="No deliveries match this view"
+          title="No deliveries match this filter"
           message={
             filter === "available"
-              ? "All current campus food surplus batches have been claimed by couriers. Check back when dining halls finish dinner service!"
-              : "You have no claimed pickups awaiting collection right now. Check the 'Available for Pickup' tab to claim one!"
+              ? "All open batches have already been claimed. Check back after the next dining service or view All batches."
+              : "You have no pickups in progress right now. Switch to Available to claim a nearby rescue."
+          }
+          action={
+            filter !== "all" ? (
+              <Button variant="secondary" size="sm" onClick={() => setFilter("all")}>
+                View all batches
+              </Button>
+            ) : null
           }
         />
       ) : (
@@ -154,10 +178,17 @@ export function CourierView({ listings, onAction }) {
               activeRole="volunteer"
               currentUser={currentUser}
               onAction={onAction}
+              onOpenMap={setMapListing}
             />
           ))}
         </div>
       )}
+
+      <DeliveryMapModal
+        isOpen={Boolean(mapListing)}
+        onClose={() => setMapListing(null)}
+        listing={mapListing}
+      />
     </div>
   );
 }

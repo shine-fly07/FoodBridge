@@ -15,25 +15,29 @@ export function Button({
   ...props
 }) {
   const baseStyles =
-    "inline-flex items-center justify-center font-medium font-['Quicksand'] tracking-wide transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none rounded-[var(--radius-md)] focus-visible:ring-2 focus-visible:ring-offset-2 min-h-[44px]";
+    "fb-button inline-flex items-center justify-center font-medium font-sans transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none rounded-[8px] border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-and-focus)]";
 
   const sizeStyles = {
     sm: "px-3 py-1.5 text-xs font-semibold gap-1.5 min-h-[38px]",
-    md: "px-4 py-2.5 text-sm font-semibold gap-2 min-h-[44px]",
-    lg: "px-6 py-3.5 text-base font-bold gap-2.5 min-h-[48px]",
+    md: "px-4 py-2 text-sm font-semibold gap-2 min-h-[44px]",
+    lg: "px-6 py-3 text-base font-semibold gap-2.5 min-h-[48px]",
   };
 
   const variantStyles = {
     primary:
-      "bg-[var(--color-leaf-green)] hover:bg-[var(--color-leaf-green-light)] text-white shadow-[var(--shadow-warm-sm)] hover:shadow-[var(--shadow-warm-md)] active:scale-[0.98] focus-visible:ring-[var(--color-leaf-green)]",
+      "bg-[var(--primary-button)] hover:bg-[var(--primary-button-hover)] text-[var(--text-on-primary)] border-transparent shadow-[var(--shadow-subtle)]",
     secondary:
-      "bg-[var(--color-bg-subtle)] hover:bg-[#ebdcc9] text-[var(--color-forest-text)] border border-[var(--color-border)] shadow-[var(--shadow-warm-sm)] active:scale-[0.98] focus-visible:ring-[var(--color-border)]",
-    ghost:
-      "bg-transparent hover:bg-[var(--color-leaf-green-alpha)] text-[var(--color-leaf-green)] active:scale-[0.98] focus-visible:ring-[var(--color-leaf-green)]",
-    danger:
-      "bg-[var(--color-tomato-orange)] hover:bg-[var(--color-tomato-light)] text-white shadow-[var(--shadow-warm-sm)] active:scale-[0.98] focus-visible:ring-[var(--color-tomato-orange)]",
+      "bg-[var(--secondary-soft)] hover:bg-[var(--secondary-soft-hover)] text-[var(--text-on-secondary)] border-[var(--border)]",
+    accent:
+      "bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] border-transparent font-semibold shadow-[var(--shadow-subtle)]",
     mango:
-      "bg-[var(--color-mustard)] hover:bg-[var(--color-mustard-dark)] text-[var(--color-forest-text)] font-bold shadow-[var(--shadow-warm-sm)] active:scale-[0.98] focus-visible:ring-[var(--color-mustard)]",
+      "bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] border-transparent font-semibold shadow-[var(--shadow-subtle)]",
+    ghost:
+      "bg-transparent hover:bg-[var(--highlight-tint)] text-[var(--link-and-focus)] border-transparent",
+    danger:
+      "bg-[var(--status-error-bg)] hover:opacity-90 text-[var(--status-error-text)] border-[var(--status-error-border)]",
+    outline:
+      "bg-[var(--surface)] hover:bg-[var(--highlight-tint)] text-[var(--text)] border-[var(--border-input)]",
   };
 
   const combinedClasses = `${baseStyles} ${sizeStyles[size] || sizeStyles.md} ${variantStyles[variant] || variantStyles.primary} ${className}`;

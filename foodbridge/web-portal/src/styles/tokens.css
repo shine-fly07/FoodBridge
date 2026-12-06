@@ -1,82 +1,178 @@
 /**
  * FoodBridge Canonical Design Tokens
- * Warm Earth & Harvest Theme
- * Colors: Cream (#FFF8EC), Leaf Green (#2F5D3A), Tomato (#E8643C), Mango/Mustard (#F2B33D)
- * Typography: Fraunces (Headings/Display), Quicksand (Subheadings/Pills), Inter (Body)
+ * Palette: Warm Cream (#fbf4ef) + Deep Burgundy (#7b1935) + Amber Accent (#b57e26)
+ * Dark Mode: Plum Charcoal (#1c0a10) + Rose Tint (#f9e1e7 / #e8809c)
+ * Typography: Fraunces (page & section headings only) + Inter (UI & body)
  */
 
-:root {
-  /* Surface & Pastel Backgrounds */
-  --color-bg-cream: #FBF8F1;
-  --color-bg-surface: #FFFFFF;
-  --color-bg-subtle: #F6F1E7;
-  --color-bg-mint: #EEF6F0;
-  --color-bg-card: #FFFFFF;
-  --color-bg-elevated: #FFFFFF;
-  --color-pastel-mint: #EEF6F0;
-  --color-pastel-cream: #FBF8F1;
-  --color-pastel-oat: #F6F1E7;
-  --color-pastel-sage: #E8F2EA;
+:root,
+[data-theme="light"] {
+  color-scheme: light;
 
-  /* Leaf Green (Primary Brand) */
-  --color-leaf-green: #2E7D4F;
-  --color-leaf-green-light: #419660;
-  --color-leaf-green-dark: #1E5434;
-  --color-leaf-green-alpha: rgba(46, 125, 79, 0.12);
+  /* Core Theme Palette */
+  --background: #fbf4ef;
+  --surface: #ffffff;
+  --text: #22070f;
+  --text-secondary: #5e4650;
+  --primary: #7b1935;
+  --primary-button: #7b1935;
+  --primary-button-hover: #63132a;
+  --text-on-primary: #fbf4ef;
+  --link-and-focus: #7b1935;
+  --secondary-soft: #f6dccd;
+  --secondary-soft-hover: #edd0bf;
+  --text-on-secondary: #5a2a14;
+  --accent: #b57e26;
+  --accent-hover: #a16f1f;
+  --accent-text: #22070f;
+  --highlight-tint: #f9e1e7;
+  --border: rgba(34, 7, 15, 0.18);
+  --border-input: rgba(34, 7, 15, 0.45);
+  --overlay: rgba(28, 10, 16, 0.56);
 
-  /* Tomato Orange (Action / Urgent / Red) */
-  --color-tomato-orange: #E8643C;
-  --color-tomato-light: #F07E5B;
-  --color-tomato-dark: #C24823;
-  --color-tomato-alpha: rgba(232, 100, 60, 0.14);
+  /* Semantic Status Colors (always paired with icon + text label) */
+  --status-success-bg: #eaf5ef;
+  --status-success-text: #1d5e3a;
+  --status-success-border: rgba(29, 94, 58, 0.38);
 
-  /* Mustard / Mango (Warning / 1-2h countdown / Harvest) */
-  --color-mustard: #F59E0B;
-  --color-mustard-light: #FCD34D;
-  --color-mustard-dark: #D97706;
-  --color-mustard-alpha: rgba(245, 158, 11, 0.18);
+  --status-warning-bg: #fdf3df;
+  --status-warning-text: #6e4508;
+  --status-warning-border: rgba(110, 69, 8, 0.38);
 
-  /* Bamboo & Earth */
-  --color-bamboo-dark: #5D4037;
-  --color-bamboo-wood: #8C652D;
-  --color-bamboo-light: #C9A66B;
-  --color-bamboo-straw: #E3C792;
+  --status-error-bg: #fce9ec;
+  --status-error-text: #9e1c2c;
+  --status-error-border: rgba(158, 28, 44, 0.38);
 
-  /* Forest Text & Legibility */
-  --color-forest-text: #16281D;
-  --color-text-muted: #476352;
-  --color-text-light: #6E8878;
-  --color-border: #D6E6DC;
-  --color-border-warm: #E2DDD1;
-  --color-border-focus: #2E7D4F;
+  --status-info-bg: #ebf2fa;
+  --status-info-text: #254a7c;
+  --status-info-border: rgba(37, 74, 124, 0.38);
+
+  /* Lantern Variant Palette (derived accessible tones for SVG + Canvas certificates) */
+  --lantern-hope: #7b1935;
+  --lantern-kindness: #9e1c2c;
+  --lantern-community: #1d5e3a;
+  --lantern-gratitude: #5a2a14;
+  --lantern-courage: #254a7c;
+  --lantern-care: #6e4508;
+
+  /* Logo Mark Tokens */
+  --logo-tile: #7b1935;
+  --logo-bridge: #fbf4ef;
+  --logo-bowl: #d9a24a;
 
   /* Typography */
   --font-display: 'Fraunces', Georgia, serif;
-  --font-heading: 'Plus Jakarta Sans', 'Quicksand', -apple-system, sans-serif;
-  --font-body: 'Plus Jakarta Sans', 'Inter', -apple-system, system-ui, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  /* Border Radii */
-  --radius-sm: 0.5rem;
-  --radius-md: 0.85rem;
-  --radius-lg: 1.25rem;
-  --radius-xl: 1.75rem;
-  --radius-full: 9999px;
+  /* Spacing Scale (4, 8, 12, 16, 24, 32, 48) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --container-max: 1200px;
 
-  /* Shadows */
-  --shadow-warm-sm: 0 2px 8px rgba(31, 51, 38, 0.05);
-  --shadow-warm-md: 0 6px 20px rgba(31, 51, 38, 0.08);
-  --shadow-warm-lg: 0 12px 36px rgba(31, 51, 38, 0.12);
+  /* Refined Flat Radii & Single Subtle Shadow */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 9999px;
+  --shadow-subtle: 0 2px 8px rgba(34, 7, 15, 0.06);
 
   /* Motion */
-  --transition-fast: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: 160ms ease;
+  --transition-normal: 220ms ease;
 
-  /* Header Height */
-  --header-height: 4.5rem;
+  /* Compatibility Aliases for Existing Token References */
+  --color-bg-cream: var(--background);
+  --color-bg-surface: var(--surface);
+  --color-bg-subtle: var(--secondary-soft);
+  --color-bg-card: var(--surface);
+  --color-bg-elevated: var(--surface);
+  --color-leaf-green: var(--link-and-focus);
+  --color-leaf-green-light: var(--link-and-focus);
+  --color-leaf-green-dark: var(--primary-button);
+  --color-leaf-green-alpha: var(--highlight-tint);
+  --color-tomato-orange: var(--status-error-text);
+  --color-tomato-dark: var(--status-error-text);
+  --color-tomato-alpha: var(--status-error-bg);
+  --color-mustard: var(--accent);
+  --color-mustard-dark: var(--accent-text);
+  --color-mustard-alpha: var(--secondary-soft);
+  --color-forest-text: var(--text);
+  --color-text-muted: var(--text-secondary);
+  --color-text-light: var(--text-secondary);
+  --color-border: var(--border);
+  --color-border-focus: var(--link-and-focus);
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-card);
+  --shadow-warm-sm: var(--shadow-subtle);
+  --shadow-warm-md: var(--shadow-subtle);
+  --shadow-warm-lg: var(--shadow-subtle);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #1c0a10;
+  --surface: #2a1219;
+  --text: #f6ebee;
+  --text-secondary: #cdb4bb;
+  --primary: #e8809c;
+  --primary-button: #f9e1e7;
+  --primary-button-hover: #f2ccd7;
+  --text-on-primary: #22070f;
+  --link-and-focus: #e8809c;
+  --secondary-soft: #3d2420;
+  --secondary-soft-hover: #4c2d29;
+  --text-on-secondary: #f0c3a8;
+  --accent: #b57e26;
+  --accent-hover: #c58d31;
+  --accent-text: #22070f;
+  --highlight-tint: #3a1a24;
+  --border: rgba(246, 235, 238, 0.18);
+  --border-input: rgba(246, 235, 238, 0.40);
+  --overlay: rgba(12, 4, 7, 0.72);
+
+  /* Semantic Status Colors (Dark Mode AA Contrast) */
+  --status-success-bg: #152b20;
+  --status-success-text: #82d4a5;
+  --status-success-border: rgba(130, 212, 165, 0.36);
+
+  --status-warning-bg: #2d2010;
+  --status-warning-text: #ecc16e;
+  --status-warning-border: rgba(236, 193, 110, 0.36);
+
+  --status-error-bg: #38161d;
+  --status-error-text: #f495a0;
+  --status-error-border: rgba(244, 149, 160, 0.36);
+
+  --status-info-bg: #162235;
+  --status-info-text: #96bcf2;
+  --status-info-border: rgba(150, 188, 242, 0.36);
+
+  /* Lantern Variant Palette (Dark Mode) */
+  --lantern-hope: #e8809c;
+  --lantern-kindness: #f495a0;
+  --lantern-community: #82d4a5;
+  --lantern-gratitude: #f0c3a8;
+  --lantern-courage: #96bcf2;
+  --lantern-care: #ecc16e;
+
+  --logo-tile: #7b1935;
+  --logo-bridge: #f6ebee;
+  --logo-bowl: #d9a24a;
+
+  --shadow-subtle: 0 2px 10px rgba(0, 0, 0, 0.34);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

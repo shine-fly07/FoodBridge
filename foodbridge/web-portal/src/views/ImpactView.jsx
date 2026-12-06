@@ -1,199 +1,247 @@
 import React, { useState, useEffect } from "react";
-import { Leaf, Utensils, Scale, FileText, CheckCircle2, TrendingUp, Calendar } from "lucide-react";
+import { Leaf, Utensils, Scale, FileText, CheckCircle2, TrendingUp, AlertCircle } from "lucide-react";
 import { Card } from "../components/ui/Card";
 import { Badge } from "../components/ui/Badge";
 import { Loader } from "../components/ui/Loader";
-import { fetchImpactSummary, fetchMonthlyImpact, fetchAuditSummary } from "../services/api";
+import { EmptyState } from "../components/ui/EmptyState";
+import {
+  fetchImpactSummary,
+  fetchMonthlyImpact,
+  fetchAuditSummary,
+  checkBackendHealth,
+  subscribeDemoMode,
+} from "../services/api";
+import { adaptMonthlyRow, toFiniteNumber } from "../services/adapters";
 import { calculateWasteKg, calculateCo2eKg, IMPACT_FOOTNOTE } from "../constants/impact";
 
 export function ImpactView() {
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [summary, setSummary] = useState(null);
   const [monthly, setMonthly] = useState([]);
   const [audits, setAudits] = useState(null);
+  const [isDemo, setIsDemo] = useState(false);
 
   useEffect(() => {
+    const unsubscribe = subscribeDemoMode((active) => {
+      if (active) setIsDemo(true);
+    });
+
     async function loadImpact() {
       setLoading(true);
+      setError("");
       try {
-        const [sumData, monthData, auditData] = await Promise.all([
+        const [sumData, monthData, auditData, healthData] = await Promise.all([
           fetchImpactSummary(),
           fetchMonthlyImpact(),
           fetchAuditSummary(),
+          checkBackendHealth(),
         ]);
         setSummary(sumData);
-        setMonthly(monthData.monthly || [
-          { month: "Aug", meals: 180, waste_kg: 72 },
-          { month: "Sep", meals: 340, waste_kg: 136 },
-          { month: "Oct", meals: 520, waste_kg: 208 },
-          { month: "Nov", meals: 610, waste_kg: 244 },
-        ]);
+        const rawMonthly = Array.isArray(monthData?.monthly) ? monthData.monthly : [];
+        setMonthly(rawMonthly.map(adaptMonthlyRow));
         setAudits(auditData);
-      } catch (err) {
-        console.error("Failed to fetch impact data", err);
+        if (healthData?.mode === "demo") {
+          setIsDemo(true);
+        }
+      } catch (_err) {
+        setError("Could not load verified impact totals right now. Refresh the page or try again shortly.");
       } finally {
         setLoading(false);
       }
     }
+
     loadImpact();
+    return () => unsubscribe();
   }, []);
 
   if (loading) {
-    return <Loader text="Retrieving verified impact metrics & audits..." />;
+    return <Loader text="Retrieving impact metrics and audits..." />;
   }
 
-  const totalMeals = summary?.meals_diverted ?? summary?.meals ?? 610;
-  const wasteKg = summary?.waste_kg ?? calculateWasteKg(totalMeals);
-  const co2eKg = summary?.co2e_kg ?? calculateCo2eKg(totalMeals);
+  const totalMeals = toFiniteNumber(summary?.mealsDiverted ?? summary?.meals_diverted ?? summary?.meals, 0);
+  const wasteKg = toFiniteNumber(summary?.wasteKg ?? summary?.waste_kg, calculateWasteKg(totalMeals));
+  const co2eKg = toFiniteNumber(summary?.co2eKg ?? summary?.co2e_kg, calculateCo2eKg(totalMeals));
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-      {/* Page Header */}
-      <div className="pb-6 border-b border-[var(--color-border)]">
-        <div className="flex items-center gap-2 mb-1.5">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold font-['Quicksand'] bg-emerald-50 text-emerald-800 border border-emerald-200">
-            Verified Community Food Security
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="pb-6 border-b border-[var(--border)] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <span className="text-xs text-[var(--text-secondary)] block">
+            Zero Hunger | Responsible Consumption
           </span>
+          <h1 className="font-display text-3xl sm:text-[36px] font-bold text-[var(--text)] leading-tight">
+            Quantified impact and community audits
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] max-w-[70ch]">
+            Every confirmed rescue updates meal totals, edible food waste averted, and carbon offset logs.
+          </p>
         </div>
-        <h1 className="font-['Fraunces'] text-3xl sm:text-4xl font-extrabold text-[var(--color-forest-text)]">
-          Quantified Impact &amp; Community Audits
-        </h1>
-        <p className="text-sm text-[var(--color-text-muted)] mt-1 max-w-2xl">
-          FoodBridge tracks every rescued meal from campus dining halls to local shelter kitchens, calculating real-world nutritional support and municipal landfill diversion.
-        </p>
+
+        {isDemo && (
+          <span className="inline-flex self-start sm:self-auto px-3 py-1 rounded-[8px] text-xs font-semibold bg-[var(--accent)] text-[var(--accent-text)]">
+            Demo data active
+          </span>
+        )}
       </div>
 
-      {/* Top 3 Impact Metric Cards */}
+      {error && (
+        <div role="alert" className="p-4 rounded-[8px] bg-[var(--status-error-bg)] border border-[var(--status-error-border)] text-sm text-[var(--status-error-text)] flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <Card className="p-6 bg-[var(--color-bg-surface)] border-[var(--color-border)] shadow-[var(--shadow-warm-sm)]">
-          <div className="flex items-center justify-between text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-2">
-            <span>Verified Meals Diverted</span>
-            <Utensils className="w-5 h-5 text-[var(--color-leaf-green)]" />
+        <Card className="p-6 bg-[var(--surface)] border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] mb-2">
+            <span>Verified meals diverted</span>
+            <Utensils className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
           </div>
-          <div className="font-['Fraunces'] text-4xl font-extrabold text-[var(--color-leaf-green)]">
+          <div className="inline-flex px-3 py-1 rounded-[8px] bg-[var(--accent)] text-[var(--accent-text)] font-display text-3xl font-bold">
             {totalMeals.toLocaleString()}
           </div>
-          <p className="text-xs text-[var(--color-text-muted)] mt-2">
-            Providing high-protein, hygienic meals to food-insecure families.
+          <p className="text-xs text-[var(--text-secondary)] mt-2.5">
+            Delivered portions confirmed across participating shelters
           </p>
         </Card>
 
-        <Card className="p-6 bg-[var(--color-bg-surface)] border-[var(--color-border)] shadow-[var(--shadow-warm-sm)]">
-          <div className="flex items-center justify-between text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-2">
-            <span>Landfill Waste Prevented</span>
-            <Scale className="w-5 h-5 text-[var(--color-tomato-orange)]" />
+        <Card className="p-6 bg-[var(--surface)] border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] mb-2">
+            <span>Landfill waste prevented</span>
+            <Scale className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
           </div>
-          <div className="font-['Fraunces'] text-4xl font-extrabold text-[var(--color-tomato-orange)]">
-            {wasteKg.toLocaleString()} <span className="text-lg">kg</span>
+          <div className="font-display text-3xl font-bold text-[var(--text)]">
+            {wasteKg.toLocaleString()} <span className="text-base font-sans font-semibold text-[var(--link-and-focus)]">kg</span>
           </div>
-          <p className="text-xs text-[var(--color-text-muted)] mt-2">
-            Assumes an average portion weight of ~0.4 kg/meal.
+          <p className="text-xs text-[var(--text-secondary)] mt-2.5">
+            Calculated at 0.40 kg average edible portion weight per meal
           </p>
         </Card>
 
-        <Card className="p-6 bg-[var(--color-bg-surface)] border-[var(--color-border)] shadow-[var(--shadow-warm-sm)]">
-          <div className="flex items-center justify-between text-xs font-bold font-['Quicksand'] text-[var(--color-text-muted)] uppercase tracking-wider mb-2">
-            <span>Greenhouse Gas Offset</span>
-            <Leaf className="w-5 h-5 text-emerald-700" />
+        <Card className="p-6 bg-[var(--surface)] border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] mb-2">
+            <span>Greenhouse gas offset</span>
+            <Leaf className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
           </div>
-          <div className="font-['Fraunces'] text-4xl font-extrabold text-emerald-800">
-            {co2eKg.toLocaleString()} <span className="text-lg">kg CO2e</span>
+          <div className="font-display text-3xl font-bold text-[var(--text)]">
+            {co2eKg.toLocaleString()} <span className="text-base font-sans font-semibold text-[var(--link-and-focus)]">kg CO2e</span>
           </div>
-          <p className="text-xs text-[var(--color-text-muted)] mt-2">
-            Prevented methane release through direct human consumption.
+          <p className="text-xs text-[var(--text-secondary)] mt-2.5">
+            Estimated methane generation avoided via direct consumption
           </p>
         </Card>
       </div>
 
-      {/* Impact Footnote */}
-      <p className="text-xs text-center text-[var(--color-text-muted)] font-['Inter'] italic">
+      <p className="text-xs text-center text-[var(--text-secondary)] mx-auto max-w-[70ch]">
         {IMPACT_FOOTNOTE}
       </p>
 
-      {/* Monthly Recovery Trajectory Table */}
-      <Card className="p-6 bg-[var(--color-bg-surface)] border-[var(--color-border)] space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
+      <Card className="p-6 bg-[var(--surface)] border-[var(--border)] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
           <div>
-            <h3 className="font-['Fraunces'] text-xl font-bold text-[var(--color-forest-text)] flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-[var(--color-leaf-green)]" />
-              <span>Monthly Food Recovery Trajectory</span>
-            </h3>
-            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-              Cumulative progression of rescued portions across participating academic terms.
+            <h2 className="font-display text-xl font-bold text-[var(--text)] flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-[var(--link-and-focus)]" aria-hidden="true" />
+              <span>Monthly recovery trajectory</span>
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Aggregated monthly totals from completed rescue records
             </p>
           </div>
-          <Badge variant="leaf">Active Academic Term</Badge>
+          <Badge variant="neutral">Verified ledger</Badge>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs font-['Inter']">
-            <thead>
-              <tr className="border-b border-[var(--color-border)] bg-[var(--color-bg-subtle)] text-[var(--color-forest-text)] font-['Quicksand'] font-bold uppercase tracking-wider">
-                <th className="py-3 px-4">Month</th>
-                <th className="py-3 px-4">Diverted Meals</th>
-                <th className="py-3 px-4">Waste Avoided (kg)</th>
-                <th className="py-3 px-4">Equivalent CO2e (kg)</th>
-                <th className="py-3 px-4">Audit Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--color-border)]">
-              {monthly.map((row, idx) => (
-                <tr key={idx} className="hover:bg-[var(--color-bg-subtle)]/40 transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-[var(--color-forest-text)]">{row.month} 2026</td>
-                  <td className="py-3.5 px-4 font-semibold text-[var(--color-leaf-green)]">{row.meals} portions</td>
-                  <td className="py-3.5 px-4 font-medium">{row.waste_kg} kg</td>
-                  <td className="py-3.5 px-4 font-medium text-emerald-800">{Math.round(row.waste_kg * 2.50)} kg</td>
-                  <td className="py-3.5 px-4">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Verified
-                    </span>
-                  </td>
+        {monthly.length === 0 ? (
+          <EmptyState
+            title="No monthly totals recorded yet"
+            message="Monthly diversion summaries appear automatically as shelters confirm completed food deliveries."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--text)] font-semibold">
+                  <th className="py-3 px-4">Month</th>
+                  <th className="py-3 px-4">Diverted meals</th>
+                  <th className="py-3 px-4">Waste avoided (kg)</th>
+                  <th className="py-3 px-4">CO2e offset (kg)</th>
+                  <th className="py-3 px-4">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {monthly.map((row, idx) => {
+                  const mealsVal = toFiniteNumber(row.meals, 0);
+                  const wasteVal = toFiniteNumber(row.wasteKg ?? row.waste_kg, calculateWasteKg(mealsVal));
+                  const co2eVal = toFiniteNumber(row.co2eKg ?? row.co2e_kg, calculateCo2eKg(mealsVal));
+                  return (
+                    <tr key={idx} className="hover:bg-[var(--highlight-tint)]/40 transition-colors">
+                      <td className="py-3 px-4 font-semibold text-[var(--text)]">{row.month}</td>
+                      <td className="py-3 px-4 font-semibold text-[var(--link-and-focus)]">{mealsVal.toLocaleString()} portions</td>
+                      <td className="py-3 px-4 text-[var(--text)]">{wasteVal.toLocaleString()} kg</td>
+                      <td className="py-3 px-4 text-[var(--text)]">{co2eVal.toLocaleString()} kg</td>
+                      <td className="py-3 px-4">
+                        <Badge variant="success">
+                          <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>Verified</span>
+                        </Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
-      {/* Community Audits Ledger */}
       {audits && audits.recent && (
-        <Card className="p-6 bg-[var(--color-bg-surface)] border-[var(--color-border)] space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
+        <Card className="p-6 bg-[var(--surface)] border-[var(--border)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
             <div>
-              <h3 className="font-['Fraunces'] text-xl font-bold text-[var(--color-forest-text)] flex items-center gap-2">
-                <FileText className="w-5 h-5 text-[var(--color-mustard-dark)]" />
-                <span>Verified Canteen Waste Audits</span>
-              </h3>
-              <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                Physical weigh-in inspections conducted across university dining halls.
+              <h2 className="font-display text-xl font-bold text-[var(--text)] flex items-center gap-2">
+                <FileText className="w-5 h-5 text-[var(--link-and-focus)]" aria-hidden="true" />
+                <span>Verified canteen waste audits</span>
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Physical weigh-in inspections logged across participating kitchens
               </p>
             </div>
-            <div className="text-xs font-bold text-[var(--color-text-muted)] font-['Quicksand']">
-              {audits.audits} Certified Field Inspections
-            </div>
+            <span className="text-xs font-semibold text-[var(--text-secondary)]">
+              {audits.audits} field inspections
+            </span>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-['Inter']">
+            <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[var(--color-border)] bg-[var(--color-bg-subtle)] text-[var(--color-forest-text)] font-['Quicksand'] font-bold uppercase tracking-wider">
-                  <th className="py-3 px-4">Audit Date</th>
+                <tr className="border-b border-[var(--border)] bg-[var(--background)] text-[var(--text)] font-semibold">
+                  <th className="py-3 px-4">Audit date</th>
                   <th className="py-3 px-4">Location</th>
-                  <th className="py-3 px-4">Food Category</th>
-                  <th className="py-3 px-4">Net Weight</th>
-                  <th className="py-3 px-4">Meals Served</th>
+                  <th className="py-3 px-4">Food category</th>
+                  <th className="py-3 px-4">Net weight</th>
+                  <th className="py-3 px-4">Meals served</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--color-border)]">
-                {audits.recent.map((rec, idx) => (
-                  <tr key={idx} className="hover:bg-[var(--color-bg-subtle)]/40 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-medium">{rec.audit_date}</td>
-                    <td className="py-3.5 px-4 font-bold text-[var(--color-forest-text)]">{rec.location}</td>
-                    <td className="py-3.5 px-4">{rec.food_type}</td>
-                    <td className="py-3.5 px-4 font-semibold text-[var(--color-tomato-orange)]">{rec.weight_kg} kg</td>
-                    <td className="py-3.5 px-4 font-semibold text-[var(--color-leaf-green)]">{rec.meals_served} meals</td>
+              <tbody className="divide-y divide-[var(--border)]">
+                {audits.recent.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-6 px-4 text-center text-xs text-[var(--text-secondary)]">
+                      No physical field audit inspections synced yet.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  audits.recent.map((a, idx) => (
+                    <tr key={idx} className="hover:bg-[var(--highlight-tint)]/40 transition-colors">
+                      <td className="py-3 px-4 font-mono text-[var(--text-secondary)]">
+                        {a.auditDate ? new Date(a.auditDate).toLocaleDateString() : "-"}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-[var(--text)]">{a.location}</td>
+                      <td className="py-3 px-4 text-[var(--text-secondary)]">{a.foodType}</td>
+                      <td className="py-3 px-4 font-semibold text-[var(--text)]">{a.weightKg} kg</td>
+                      <td className="py-3 px-4 font-semibold text-[var(--link-and-focus)]">{a.mealsServed} servings</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Heart, Mail, ExternalLink, Gamepad2, ArrowUpRight } from "lucide-react";
+import { Mail, ArrowUpRight } from "lucide-react";
 import { Logo } from "./Logo";
 
 export function Footer() {
@@ -19,148 +19,126 @@ export function Footer() {
     }
   }
 
-  const gameUrl = import.meta.env.VITE_GAME_URL || "http://localhost:5173";
-
   return (
-    <footer className="bg-[var(--color-bg-surface)] border-t border-[var(--color-border)] pt-12 pb-8 mt-auto font-['Inter']">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-[var(--color-border)]">
-          {/* Brand Info */}
-          <div className="md:col-span-1 space-y-4">
-            <Link to="/" className="inline-block" aria-label="FoodBridge Home">
-              <Logo className="w-10 h-10" showText={true} />
+    <footer className="bg-[var(--surface)] border-t border-[var(--border)] pt-12 pb-8 mt-auto">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-8 border-b border-[var(--border)]">
+          {/* Brand Info & SDG Alignment */}
+          <div className="space-y-4">
+            <Link to="/" className="inline-block rounded-[8px]" aria-label="FoodBridge home">
+              <Logo className="w-9 h-9" showText={true} />
             </Link>
-            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
-              FoodBridge connects campus canteens, restaurants, and student volunteers with community shelters to ensure surplus meals reach hungry people instead of landfills.
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-[34ch]">
+              Connecting campus kitchens, restaurants, volunteer couriers, and community shelters to redirect edible surplus meals before spoilage.
+            </p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Zero Hunger | Responsible Consumption
             </p>
           </div>
 
-          {/* Core Roles */}
+          {/* Rescue Network */}
           <div className="space-y-3">
-            <h3 className="font-['Quicksand'] text-xs font-bold uppercase tracking-wider text-[var(--color-forest-text)]">
-              Rescue Network
-            </h3>
-            <ul className="space-y-2 text-xs text-[var(--color-text-muted)] font-medium">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
+              Rescue network
+            </h4>
+            <ul className="space-y-2 text-xs text-[var(--text-secondary)]">
               <li>
-                <Link to="/donate" className="hover:text-[var(--color-leaf-green)] transition-colors flex items-center gap-1">
-                  <span>Donor Canteen Hub</span>
-                  <ArrowUpRight className="w-3 h-3 opacity-60" />
+                <Link to="/donate" className="hover:text-[var(--link-and-focus)] transition-colors inline-flex items-center gap-1">
+                  <span>Donor canteen hub</span>
+                  <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
                 </Link>
               </li>
               <li>
-                <Link to="/courier" className="hover:text-[var(--color-leaf-green)] transition-colors flex items-center gap-1">
-                  <span>Volunteer Courier Board</span>
-                  <ArrowUpRight className="w-3 h-3 opacity-60" />
+                <Link to="/courier" className="hover:text-[var(--link-and-focus)] transition-colors inline-flex items-center gap-1">
+                  <span>Delivery partner board</span>
+                  <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
                 </Link>
               </li>
               <li>
-                <Link to="/ngo" className="hover:text-[var(--color-leaf-green)] transition-colors flex items-center gap-1">
-                  <span>NGO Shelter Hub</span>
-                  <ArrowUpRight className="w-3 h-3 opacity-60" />
+                <Link to="/ngo" className="hover:text-[var(--link-and-focus)] transition-colors inline-flex items-center gap-1">
+                  <span>NGO shelter hub</span>
+                  <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
                 </Link>
               </li>
               <li>
-                <Link to="/portal" className="hover:text-[var(--color-leaf-green)] transition-colors flex items-center gap-1">
-                  <span>Unified Role Portal</span>
-                  <ArrowUpRight className="w-3 h-3 opacity-60" />
+                <Link
+                  to="/recognition"
+                  className="hover:text-[var(--link-and-focus)] transition-colors inline-flex items-center gap-1"
+                >
+                  <span>Light your lantern</span>
+                  <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Platform & Impact */}
+          {/* Platform & Governance */}
           <div className="space-y-3">
-            <h3 className="font-['Quicksand'] text-xs font-bold uppercase tracking-wider text-[var(--color-forest-text)]">
-              Platform & Mission
-            </h3>
-            <ul className="space-y-2 text-xs text-[var(--color-text-muted)] font-medium">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
+              Program details
+            </h4>
+            <ul className="space-y-2 text-xs text-[var(--text-secondary)]">
               <li>
                 <a
                   href="#problem"
                   onClick={(e) => handleAnchorClick(e, "#problem")}
-                  className="hover:text-[var(--color-leaf-green)] transition-colors"
+                  className="hover:text-[var(--link-and-focus)] transition-colors"
                 >
-                  The Food Waste Problem
+                  Environmental rationale
                 </a>
               </li>
               <li>
                 <a
                   href="#how-it-works"
                   onClick={(e) => handleAnchorClick(e, "#how-it-works")}
-                  className="hover:text-[var(--color-leaf-green)] transition-colors"
+                  className="hover:text-[var(--link-and-focus)] transition-colors"
                 >
-                  How FoodBridge Works
+                  How it works
                 </a>
               </li>
               <li>
-                <a
-                  href="#impact"
-                  onClick={(e) => handleAnchorClick(e, "#impact")}
-                  className="hover:text-[var(--color-leaf-green)] transition-colors"
-                >
-                  Live Impact Overview
-                </a>
-              </li>
-              <li>
-                <Link to="/impact" className="hover:text-[var(--color-leaf-green)] transition-colors">
-                  Monthly Impact & Audits
+                <Link to="/impact" className="hover:text-[var(--link-and-focus)] transition-colors">
+                  Impact and audit ledger
                 </Link>
               </li>
               <li>
                 <a
-                  href="#get-involved"
-                  onClick={(e) => handleAnchorClick(e, "#get-involved")}
-                  className="hover:text-[var(--color-leaf-green)] transition-colors"
+                  href="#faq"
+                  onClick={(e) => handleAnchorClick(e, "#faq")}
+                  className="hover:text-[var(--link-and-focus)] transition-colors"
                 >
-                  Get Involved & Partnerships
-                </a>
-              </li>
-              <li>
-                <a
-                  href={gameUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[var(--color-tomato-orange)] text-[var(--color-forest-text)] font-semibold flex items-center gap-1.5 transition-colors"
-                >
-                  <Gamepad2 className="w-3.5 h-3.5 text-[var(--color-tomato-orange)]" />
-                  <span>2D Food Rescue Game</span>
-                  <ExternalLink className="w-3 h-3 opacity-60" />
+                  Safety standards and FAQ
                 </a>
               </li>
             </ul>
           </div>
 
-          {/* Contact & Support */}
+          {/* Contact */}
           <div className="space-y-3">
-            <h3 className="font-['Quicksand'] text-xs font-bold uppercase tracking-wider text-[var(--color-forest-text)]">
-              Community & Contact
-            </h3>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Have questions about university food recovery, volunteering, or API integrations?
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
+              Contact
+            </h4>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Questions regarding university dining integration, shelter onboarding, or API access:
             </p>
             <a
               href="mailto:hello@foodbridge.org"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)] hover:bg-[#ebded0] text-xs font-bold text-[var(--color-forest-text)] border border-[var(--color-border)] transition-colors"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-[8px] bg-[var(--secondary-soft)] hover:bg-[var(--secondary-soft-hover)] text-xs font-semibold text-[var(--text-on-secondary)] border border-[var(--border)] transition-colors"
             >
-              <Mail className="w-4 h-4 text-[var(--color-leaf-green)]" />
+              <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>hello@foodbridge.org</span>
             </a>
-            <div className="pt-2 text-[11px] text-[var(--color-text-muted)]">
-              Open source initiative designed for campus sustainability.
-            </div>
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--color-text-muted)]">
-          <p>&copy; {new Date().getFullYear()} FoodBridge. Verified Food Rescue Initiative.</p>
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-secondary)]">
+          <p>&copy; {new Date().getFullYear()} FoodBridge Surplus Food Rescue Initiative.</p>
           <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1 text-[var(--color-text-muted)]">
-              Built with <Heart className="w-3.5 h-3.5 text-[var(--color-tomato-orange)] fill-current" /> for Zero Hunger
-            </span>
-            <Link to="/" className="hover:text-[var(--color-leaf-green)]">Home</Link>
-            <Link to="/impact" className="hover:text-[var(--color-leaf-green)]">Impact</Link>
-            <Link to="/portal" className="hover:text-[var(--color-leaf-green)]">Dashboard</Link>
+            <Link to="/" className="hover:text-[var(--link-and-focus)] transition-colors">Home</Link>
+            <Link to="/donate" className="hover:text-[var(--link-and-focus)] transition-colors">Donate</Link>
+            <Link to="/courier" className="hover:text-[var(--link-and-focus)] transition-colors">Courier</Link>
+            <Link to="/ngo" className="hover:text-[var(--link-and-focus)] transition-colors">Shelters</Link>
+            <Link to="/impact" className="hover:text-[var(--link-and-focus)] transition-colors">Impact</Link>
           </div>
         </div>
       </div>

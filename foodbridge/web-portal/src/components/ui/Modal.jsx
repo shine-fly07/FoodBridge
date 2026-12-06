@@ -1,14 +1,14 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useId } from "react";
 import { X } from "lucide-react";
 
 export function Modal({ isOpen, onClose, title, children, maxWidth = "max-w-md", className = "" }) {
   const modalRef = useRef(null);
   const previouslyFocusedElementRef = useRef(null);
+  const titleId = useId();
 
   useEffect(() => {
     if (!isOpen) return;
 
-    // Save previous active element to restore on close
     previouslyFocusedElementRef.current = document.activeElement;
 
     const focusableSelector =
@@ -17,12 +17,11 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = "max-w-md",
     const modalEl = modalRef.current;
     if (!modalEl) return;
 
-    // Focus the first interactive element inside the modal
     const focusableElements = modalEl.querySelectorAll(focusableSelector);
     if (focusableElements.length > 0) {
       setTimeout(() => {
         focusableElements[0].focus();
-      }, 50);
+      }, 40);
     }
 
     function handleKeyDown(e) {
@@ -40,13 +39,11 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = "max-w-md",
         const lastElement = currentFocusables[currentFocusables.length - 1];
 
         if (e.shiftKey) {
-          // Shift + Tab: if on first element, wrap to last
           if (document.activeElement === firstElement || !modalEl.contains(document.activeElement)) {
             e.preventDefault();
             lastElement.focus();
           }
         } else {
-          // Tab: if on last element, wrap to first
           if (document.activeElement === lastElement || !modalEl.contains(document.activeElement)) {
             e.preventDefault();
             firstElement.focus();
@@ -61,7 +58,6 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = "max-w-md",
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", handleKeyDown);
-      // Restore focus to original trigger button
       if (previouslyFocusedElementRef.current && typeof previouslyFocusedElementRef.current.focus === "function") {
         previouslyFocusedElementRef.current.focus();
       }
@@ -74,8 +70,8 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = "max-w-md",
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fadeIn"
+      aria-labelledby={titleId}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay)] backdrop-blur-xs"
       onClick={(e) => {
         if (modalRef.current && !modalRef.current.contains(e.target)) {
           onClose();
@@ -84,16 +80,17 @@ export function Modal({ isOpen, onClose, title, children, maxWidth = "max-w-md",
     >
       <div
         ref={modalRef}
-        className={`w-full ${maxWidth} bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-[var(--radius-xl)] shadow-[var(--shadow-warm-lg)] overflow-hidden transition-all transform animate-scaleUp ${className}`}
+        className={`w-full ${maxWidth} bg-[var(--surface)] border border-[var(--border)] rounded-[12px] shadow-[var(--shadow-subtle)] overflow-hidden ${className}`}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-border)] bg-[var(--color-bg-subtle)]">
-          <h3 id="modal-title" className="font-['Fraunces'] text-xl font-bold text-[var(--color-forest-text)]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--background)]">
+          <h3 id={titleId} className="font-display text-xl font-semibold text-[var(--text)]">
             {title}
           </h3>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-full hover:bg-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--color-leaf-green)]"
+            className="p-1.5 rounded-[8px] hover:bg-[var(--highlight-tint)] text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

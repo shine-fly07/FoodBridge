@@ -1,131 +1,198 @@
-import React, { useState, useEffect } from "react";
-import { Utensils, Scale, Sparkles, AlertCircle } from "lucide-react";
-import { fetchImpactSummary } from "../../services/api";
+import React, { useState, useEffect, useRef } from "react";
+import { Utensils, Scale, Building2 } from "lucide-react";
+import {
+  fetchImpactSummary,
+  fetchPartners,
+  checkBackendHealth,
+  subscribeDemoMode,
+} from "../../services/api";
+import { toFiniteNumber } from "../../services/adapters";
 import { calculateWasteKg } from "../../constants/impact";
 
-export function LandingHeroStats({ fallbackMeals = 0, fallbackActive = 0 }) {
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [isError, setIsError] = useState(false);
+function useCountUpOnce(targetValue, active) {
+  const [display, setDisplay] = useState(0);
+  const animatedRef = useRef(false);
 
   useEffect(() => {
+    if (targetValue == null) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+    if (reduced || !active || animatedRef.current) {
+      setDisplay(targetValue);
+      if (active) animatedRef.current = true;
+      return;
+    }
+
+    animatedRef.current = true;
+    const duration = 650;
+    const start = performance.now();
+    let rafId = null;
+
+    const tick = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(targetValue * eased));
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        setDisplay(targetValue);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [targetValue, active]);
+
+  return display;
+}
+
+export function LandingHeroStats({ totalDivertedMeals = 0 }) {
+  const [stats, setStats] = useState(null);
+  const [partnerCount, setPartnerCount] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const [isDemo, setIsDemo] = useState(false);
+  const [inView, setInView] = useState(false);
+  const rowRef = useRef(null);
+
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = subscribeDemoMode((active) => {
+      if (active) setIsDemo(true);
+    });
+
     let isMounted = true;
     async function loadStats() {
       try {
-        const data = await fetchImpactSummary();
-        if (isMounted && data) {
-          setStats(data);
-          setIsError(false);
-        } else if (isMounted) {
-          setIsError(true);
+        const [summaryData, partnersData, healthData] = await Promise.all([
+          fetchImpactSummary(),
+          fetchPartners(),
+          checkBackendHealth(),
+        ]);
+
+        if (!isMounted) return;
+        setStats(summaryData || null);
+        setPartnerCount(Array.isArray(partnersData) ? partnersData.length : null);
+        if (healthData?.mode === "demo") {
+          setIsDemo(true);
         }
+        setHasError(!summaryData);
       } catch (_e) {
-        if (isMounted) setIsError(true);
+        if (isMounted) setHasError(true);
       } finally {
         if (isMounted) setLoading(false);
       }
     }
+
     loadStats();
     return () => {
       isMounted = false;
+      unsubscribe();
     };
-  }, []);
+  }, [totalDivertedMeals]);
 
-  const hasData = stats !== null || fallbackMeals > 0;
-  const meals = stats?.meals_diverted ?? (fallbackMeals > 0 ? fallbackMeals : null);
-  const wasteKg = meals !== null ? calculateWasteKg(meals) : null;
-  const activeCount = stats?.available ?? (fallbackActive > 0 ? fallbackActive : null);
+  const rawMeals = stats?.mealsDiverted ?? stats?.meals_diverted ?? stats?.meals;
+  const meals = rawMeals != null ? toFiniteNumber(rawMeals, 0) : toFiniteNumber(totalDivertedMeals, 0);
+  const wasteKg =
+    stats?.wasteKg != null ? toFiniteNumber(stats.wasteKg, 0) : calculateWasteKg(meals);
+  const partners = partnerCount != null ? partnerCount : 0;
+
+  const animatedMeals = useCountUpOnce(loading || hasError ? null : meals, inView);
+  const animatedWaste = useCountUpOnce(loading || hasError ? null : Math.round(wasteKg), inView);
+  const animatedPartners = useCountUpOnce(loading || hasError ? null : partners, inView);
 
   if (loading) {
     return (
-      <div
-        className="w-full pt-6"
-        aria-busy="true"
-        aria-label="Loading live impact metrics"
-      >
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-1.5 text-xs font-bold font-['Plus_Jakarta_Sans'] text-[#2E7D4F] uppercase tracking-wider">
-            <span className="w-2 h-2 rounded-full bg-[#2E7D4F] animate-pulse" />
-            <span>Live Platform Activity</span>
+      <div ref={rowRef} className="grid grid-cols-1 sm:grid-cols-3 gap-6" aria-busy="true">
+        {[1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="p-6 rounded-[12px] bg-[var(--background)] border border-[var(--border)] min-h-[104px] space-y-2 animate-pulse"
+          >
+            <div className="h-7 w-16 bg-[var(--secondary-soft)] rounded-[8px]" />
+            <div className="h-4 w-28 bg-[var(--secondary-soft)] rounded-[8px]" />
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="p-5 rounded-2xl bg-white border border-[#D6E6DC] shadow-xs flex items-center justify-between min-h-[96px] animate-pulse"
-            >
-              <div className="space-y-2">
-                <div className="h-7 w-20 bg-[#E8F0EA] rounded" />
-                <div className="h-3.5 w-32 bg-[#E8F0EA] rounded" />
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-[#E8F0EA] shrink-0" />
-            </div>
-          ))}
-        </div>
+        ))}
       </div>
     );
   }
 
   return (
-    <div className="w-full pt-6">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-1.5 text-xs font-bold font-['Plus_Jakarta_Sans'] text-[#2E7D4F] uppercase tracking-wider">
-          <span className="w-2 h-2 rounded-full bg-[#2E7D4F] animate-pulse" />
-          <span>Live Platform Activity</span>
-        </div>
-        {(!hasData || isError) && (
-          <span className="text-[11px] text-[#5B7363] font-medium flex items-center gap-1">
-            <AlertCircle className="w-3 h-3 text-amber-600" />
-            <span>Live data temporarily unavailable</span>
+    <div ref={rowRef} className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          Platform activity
+        </span>
+        {isDemo && (
+          <span className="text-xs text-[var(--text-secondary)]">
+            Demo data
           </span>
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Stat 1: Meals Rescued */}
-        <div className="p-5 rounded-2xl bg-white border border-[#D6E6DC] shadow-xs flex items-center justify-between hover:shadow-sm transition-shadow min-h-[96px]">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        <div className="fb-card p-6 flex items-center justify-between gap-4 bg-[var(--background)]">
           <div>
-            <div className="font-['Plus_Jakarta_Sans'] text-2xl sm:text-3xl font-extrabold text-[#16281D]">
-              {meals !== null ? meals.toLocaleString() : "-"}
+            <div className="inline-flex items-baseline px-2.5 py-0.5 rounded-[8px] bg-[var(--accent)] text-[var(--accent-text)] font-display text-3xl font-bold">
+              {hasError ? "0" : animatedMeals.toLocaleString()}
             </div>
-            <div className="text-xs text-[#476352] font-semibold mt-0.5">
-              Meals Diverted from Waste
+            <div className="text-xs text-[var(--text-secondary)] font-medium mt-2">
+              Meals rescued
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-[#E8F5E9] text-[#2E7D4F] border border-[#C8E6C9]">
-            <Utensils className="w-5 h-5" />
+          <div className="p-2.5 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] shrink-0">
+            <Utensils className="w-5 h-5" aria-hidden="true" />
           </div>
         </div>
 
-        {/* Stat 2: Waste Diverted */}
-        <div className="p-5 rounded-2xl bg-white border border-[#D6E6DC] shadow-xs flex items-center justify-between hover:shadow-sm transition-shadow min-h-[96px]">
+        <div className="fb-card p-6 flex items-center justify-between gap-4 bg-[var(--background)]">
           <div>
-            <div className="font-['Plus_Jakarta_Sans'] text-2xl sm:text-3xl font-extrabold text-[#E8643C]">
-              {wasteKg !== null ? `${wasteKg.toLocaleString()} kg` : "-"}
+            <div className="font-display text-3xl font-bold text-[var(--text)]">
+              {hasError ? "0" : animatedWaste.toLocaleString()}{" "}
+              <span className="text-sm font-sans font-semibold text-[var(--link-and-focus)]">kg</span>
             </div>
-            <div className="text-xs text-[#476352] font-semibold mt-0.5">
-              Landfill Waste Avoided
+            <div className="text-xs text-[var(--text-secondary)] font-medium mt-2">
+              Waste diverted
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-[#FBE9E7] text-[#E8643C] border border-[#FFCCBC]">
-            <Scale className="w-5 h-5" />
+          <div className="p-2.5 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] shrink-0">
+            <Scale className="w-5 h-5" aria-hidden="true" />
           </div>
         </div>
 
-        {/* Stat 3: Active Listings */}
-        <div className="p-5 rounded-2xl bg-white border border-[#D6E6DC] shadow-xs flex items-center justify-between hover:shadow-sm transition-shadow min-h-[96px]">
+        <div className="fb-card p-6 flex items-center justify-between gap-4 bg-[var(--background)]">
           <div>
-            <div className="font-['Plus_Jakarta_Sans'] text-2xl sm:text-3xl font-extrabold text-[#D97706]">
-              {activeCount !== null ? activeCount : "-"}
+            <div className="font-display text-3xl font-bold text-[var(--text)]">
+              {hasError ? "0" : animatedPartners.toLocaleString()}
             </div>
-            <div className="text-xs text-[#476352] font-semibold mt-0.5">
-              Active Surplus Batches Ready
+            <div className="text-xs text-[var(--text-secondary)] font-medium mt-2">
+              Active partners
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-[#FFF8E1] text-[#D97706] border border-[#FFE082]">
-            <Sparkles className="w-5 h-5" />
+          <div className="p-2.5 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] shrink-0">
+            <Building2 className="w-5 h-5" aria-hidden="true" />
           </div>
         </div>
       </div>
