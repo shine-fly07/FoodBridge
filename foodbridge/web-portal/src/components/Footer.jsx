@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Heart, Mail, ExternalLink, Gamepad2, ArrowUpRight } from "lucide-react";
+import { Heart, Mail, ArrowUpRight, Flame, Award, ShieldCheck } from "lucide-react";
 import { Logo } from "./Logo";
 
 export function Footer() {
@@ -19,13 +19,11 @@ export function Footer() {
     }
   }
 
-  const gameUrl = import.meta.env.VITE_GAME_URL || "http://localhost:5173";
-
   return (
     <footer className="bg-[var(--color-bg-surface)] border-t border-[var(--color-border)] pt-12 pb-8 mt-auto font-['Inter']">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-[var(--color-border)]">
-          {/* Brand Info */}
+          {/* Brand Info & SDG Pills */}
           <div className="md:col-span-1 space-y-4">
             <Link to="/" className="inline-block" aria-label="FoodBridge Home">
               <Logo className="w-10 h-10" showText={true} />
@@ -33,9 +31,19 @@ export function Footer() {
             <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
               FoodBridge connects campus canteens, restaurants, and student volunteers with community shelters to ensure surplus meals reach hungry people instead of landfills.
             </p>
+            <div className="flex flex-col gap-1.5 items-start">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--color-mustard-alpha)] text-[var(--color-bamboo-dark)] border border-[var(--color-mustard)]/40">
+                <Award className="w-3 h-3 text-[var(--color-mustard-dark)]" />
+                <span>SDG 2: Zero Hunger</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--color-leaf-green-alpha)] text-[var(--color-leaf-green)] border border-[var(--color-leaf-green)]/30">
+                <ShieldCheck className="w-3 h-3" />
+                <span>SDG 12: Responsible Consumption</span>
+              </span>
+            </div>
           </div>
 
-          {/* Core Roles */}
+          {/* Rescue Network */}
           <div className="space-y-3">
             <h3 className="font-['Quicksand'] text-xs font-bold uppercase tracking-wider text-[var(--color-forest-text)]">
               Rescue Network
@@ -49,7 +57,7 @@ export function Footer() {
               </li>
               <li>
                 <Link to="/courier" className="hover:text-[var(--color-leaf-green)] transition-colors flex items-center gap-1">
-                  <span>Volunteer Courier Board</span>
+                  <span>Delivery Partner Board</span>
                   <ArrowUpRight className="w-3 h-3 opacity-60" />
                 </Link>
               </li>
@@ -60,18 +68,22 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/portal" className="hover:text-[var(--color-leaf-green)] transition-colors flex items-center gap-1">
-                  <span>Unified Role Portal</span>
+                <a
+                  href="/#light-your-lantern"
+                  onClick={(e) => handleAnchorClick(e, "#light-your-lantern")}
+                  className="hover:text-[var(--color-leaf-green)] transition-colors flex items-center gap-1"
+                >
+                  <span>Light Your Lantern</span>
                   <ArrowUpRight className="w-3 h-3 opacity-60" />
-                </Link>
+                </a>
               </li>
             </ul>
           </div>
 
-          {/* Platform & Impact */}
+          {/* Platform & Mission */}
           <div className="space-y-3">
             <h3 className="font-['Quicksand'] text-xs font-bold uppercase tracking-wider text-[var(--color-forest-text)]">
-              Platform & Mission
+              Platform &amp; Mission
             </h3>
             <ul className="space-y-2 text-xs text-[var(--color-text-muted)] font-medium">
               <li>
@@ -103,7 +115,7 @@ export function Footer() {
               </li>
               <li>
                 <Link to="/impact" className="hover:text-[var(--color-leaf-green)] transition-colors">
-                  Monthly Impact & Audits
+                  Monthly Impact &amp; Audits
                 </Link>
               </li>
               <li>
@@ -112,19 +124,18 @@ export function Footer() {
                   onClick={(e) => handleAnchorClick(e, "#get-involved")}
                   className="hover:text-[var(--color-leaf-green)] transition-colors"
                 >
-                  Get Involved & Partnerships
+                  Get Involved &amp; Partnerships
                 </a>
               </li>
               <li>
                 <a
-                  href={gameUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/#light-your-lantern"
+                  onClick={(e) => handleAnchorClick(e, "#light-your-lantern")}
                   className="hover:text-[var(--color-tomato-orange)] text-[var(--color-forest-text)] font-semibold flex items-center gap-1.5 transition-colors"
                 >
-                  <Gamepad2 className="w-3.5 h-3.5 text-[var(--color-tomato-orange)]" />
-                  <span>2D Food Rescue Game</span>
-                  <ExternalLink className="w-3 h-3 opacity-60" />
+                  <Flame className="w-3.5 h-3.5 text-[var(--color-tomato-orange)]" />
+                  <span>Light Your Lantern</span>
+                  <ArrowUpRight className="w-3 h-3 opacity-60" />
                 </a>
               </li>
             </ul>
@@ -133,14 +144,14 @@ export function Footer() {
           {/* Contact & Support */}
           <div className="space-y-3">
             <h3 className="font-['Quicksand'] text-xs font-bold uppercase tracking-wider text-[var(--color-forest-text)]">
-              Community & Contact
+              Community &amp; Contact
             </h3>
             <p className="text-xs text-[var(--color-text-muted)]">
               Have questions about university food recovery, volunteering, or API integrations?
             </p>
             <a
               href="mailto:hello@foodbridge.org"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)] hover:bg-[#ebded0] text-xs font-bold text-[var(--color-forest-text)] border border-[var(--color-border)] transition-colors"
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)] hover:bg-[var(--color-border)]/50 text-xs font-bold text-[var(--color-forest-text)] border border-[var(--color-border)] transition-colors"
             >
               <Mail className="w-4 h-4 text-[var(--color-leaf-green)]" />
               <span>hello@foodbridge.org</span>
@@ -160,7 +171,13 @@ export function Footer() {
             </span>
             <Link to="/" className="hover:text-[var(--color-leaf-green)]">Home</Link>
             <Link to="/impact" className="hover:text-[var(--color-leaf-green)]">Impact</Link>
-            <Link to="/portal" className="hover:text-[var(--color-leaf-green)]">Dashboard</Link>
+            <a
+              href="/#light-your-lantern"
+              onClick={(e) => handleAnchorClick(e, "#light-your-lantern")}
+              className="hover:text-[var(--color-leaf-green)]"
+            >
+              Light Your Lantern
+            </a>
           </div>
         </div>
       </div>

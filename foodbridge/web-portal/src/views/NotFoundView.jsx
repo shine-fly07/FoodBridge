@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Compass, Home, LayoutDashboard, ArrowLeft } from "lucide-react";
+import { Compass, Home, Flame } from "lucide-react";
 import { Button } from "../components/ui/Button";
 
 export function NotFoundView() {
@@ -29,10 +29,10 @@ export function NotFoundView() {
             <span>Return to Homepage</span>
           </Button>
         </Link>
-        <Link to="/portal">
+        <Link to="/#light-your-lantern">
           <Button variant="secondary">
-            <LayoutDashboard className="w-4 h-4" />
-            <span>Open Rescue Portal</span>
+            <Flame className="w-4 h-4" />
+            <span>Light Your Lantern</span>
           </Button>
         </Link>
       </div>
