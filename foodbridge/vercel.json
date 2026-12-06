@@ -1,13 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/portal.html", "destination": "/portal" },
-    { "source": "/courier.html", "destination": "/courier" },
-    { "source": "/donate.html", "destination": "/donate" },
-    { "source": "/ngo-hub.html", "destination": "/ngo" },
-    { "source": "/app.html", "destination": "/portal" },
-    { "source": "/landing.html", "destination": "/" },
-    { "source": "/api/(.*)", "destination": "http://localhost:4000/api/$1" },
+    { "source": "/landing.html", "destination": "/index.html" },
+    { "source": "/donate.html", "destination": "/index.html" },
+    { "source": "/courier.html", "destination": "/index.html" },
+    { "source": "/ngo-hub.html", "destination": "/index.html" },
+    { "source": "/portal.html", "destination": "/index.html" },
+    { "source": "/app.html", "destination": "/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
