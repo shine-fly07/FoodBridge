@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Mail, Lock, User, Building, AlertCircle, Sparkles, KeyRound } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { AlertCircle } from "lucide-react";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
 import { Input, Select } from "./ui/FormField";
@@ -12,7 +12,6 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
   const [tab, setTab] = useState("quick"); // "quick" | "account"
   const [isRegisterMode, setIsRegisterMode] = useState(false);
 
-  // Quick Demo Accounts
   const demoAccounts = [
     {
       name: "Campus Canteen Manager",
@@ -24,7 +23,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
     {
       name: "Courier Alex",
       role: "volunteer",
-      roleLabel: "Delivery Partner",
+      roleLabel: "Delivery partner",
       org: "Swift Rescue Network",
       email: "volunteer@foodbridge.org",
       id: 2,
@@ -38,17 +37,18 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
     },
   ];
 
-  // Form states
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("donor");
   const [org, setOrg] = useState("");
   const [phone, setPhone] = useState("");
+  const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
+      setFormError("");
       if (options.role) {
         setRole(options.role);
       }
@@ -61,15 +61,18 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
   async function handleQuickSelect(acc) {
     try {
       setLoading(true);
+      setFormError("");
       await login({ demoRole: acc.role });
-      toast.success(`Active as ${acc.name} (${acc.role.toUpperCase()}).`);
+      toast.success(`Signed in as ${acc.name} (${acc.role}).`);
       if (options.onLoginSuccess) {
         try {
           await options.onLoginSuccess(acc);
         } catch (_e) {}
       }
     } catch (err) {
-      toast.error(err.message || "Failed to switch role");
+      const msg = err.message || "Could not sign in with that profile. Try signing in with email instead.";
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -77,24 +80,22 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    setFormError("");
 
     try {
       setLoading(true);
 
       if (isRegisterMode) {
         if (!name.trim()) {
-          toast.error("Please enter your full name.");
-          setLoading(false);
+          setFormError("Enter your full name to register your account.");
           return;
         }
-        if (!email.trim()) {
-          toast.error("Please enter a valid email address.");
-          setLoading(false);
+        if (!email.trim() || !email.includes("@")) {
+          setFormError("Enter a valid email address (for example, name@organization.org).");
           return;
         }
         if (!password || password.length < 8) {
-          toast.error("Password must be at least 8 characters.");
-          setLoading(false);
+          setFormError("Choose a password of at least 8 characters.");
           return;
         }
 
@@ -107,17 +108,15 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
           phone: phone.trim() || undefined,
         });
 
-        toast.success(`Account created successfully! Welcome, ${registeredUser.name}.`);
+        toast.success(`Account created. Welcome, ${registeredUser.name}.`);
         if (options.onLoginSuccess) {
           try {
             await options.onLoginSuccess(registeredUser);
           } catch (_e) {}
         }
       } else {
-        // Sign in mode
         if (!email.trim() || !password) {
-          toast.error("Please enter both email and password.");
-          setLoading(false);
+          setFormError("Enter both your email address and password to continue.");
           return;
         }
 
@@ -126,7 +125,7 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
           password,
         });
 
-        toast.success(`Signed in as ${loggedInUser.name}!`);
+        toast.success(`Signed in as ${loggedInUser.name}.`);
         if (options.onLoginSuccess) {
           try {
             await options.onLoginSuccess(loggedInUser);
@@ -134,52 +133,66 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
         }
       }
     } catch (err) {
-      toast.error(err.message || "Authentication failed. Please verify credentials.");
+      const msg = err.message || "Sign-in failed. Check your email and password and try again.";
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="FoodBridge Authentication" maxWidth="max-w-md">
+    <Modal isOpen={isOpen} onClose={onClose} title="Sign in to FoodBridge" maxWidth="max-w-md">
       <div className="space-y-4">
         {options.message && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-[var(--radius-md)] flex items-start gap-2 text-xs text-amber-800">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="p-3 bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] rounded-[8px] flex items-start gap-2 text-xs text-[var(--status-warning-text)]">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{options.message}</span>
           </div>
         )}
 
-        {/* Tab Switcher */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 bg-[var(--color-bg-subtle)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
+        {formError && (
+          <div role="alert" className="p-3 bg-[var(--status-error-bg)] border border-[var(--status-error-border)] rounded-[8px] flex items-start gap-2 text-xs text-[var(--status-error-text)]">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{formError}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-1.5 p-1 bg-[var(--secondary-soft)] rounded-[8px] border border-[var(--border)]">
           <button
             type="button"
-            onClick={() => setTab("quick")}
-            className={`py-1.5 text-xs font-bold font-['Quicksand'] rounded-[var(--radius-sm)] transition-all ${
+            onClick={() => {
+              setTab("quick");
+              setFormError("");
+            }}
+            className={`py-2 text-xs font-semibold rounded-[6px] transition-colors cursor-pointer ${
               tab === "quick"
-                ? "bg-[var(--color-bg-surface)] text-[var(--color-leaf-green)] shadow-xs"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+                ? "bg-[var(--surface)] text-[var(--link-and-focus)] shadow-[var(--shadow-subtle)]"
+                : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
             }`}
           >
-            One-Click Profiles
+            Demo profiles
           </button>
           <button
             type="button"
-            onClick={() => setTab("account")}
-            className={`py-1.5 text-xs font-bold font-['Quicksand'] rounded-[var(--radius-sm)] transition-all ${
+            onClick={() => {
+              setTab("account");
+              setFormError("");
+            }}
+            className={`py-2 text-xs font-semibold rounded-[6px] transition-colors cursor-pointer ${
               tab === "account"
-                ? "bg-[var(--color-bg-surface)] text-[var(--color-leaf-green)] shadow-xs"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+                ? "bg-[var(--surface)] text-[var(--link-and-focus)] shadow-[var(--shadow-subtle)]"
+                : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
             }`}
           >
-            {isRegisterMode ? "Register Account" : "Email Sign In"}
+            {isRegisterMode ? "Create account" : "Email sign in"}
           </button>
         </div>
 
         {tab === "quick" ? (
           <div className="space-y-2.5 pt-1">
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Choose a pre-configured role to immediately test real donor listings, volunteer pickups, and shelter receipts:
+            <p className="text-xs text-[var(--text-secondary)]">
+              Select a demonstration role to test donor posting, volunteer pickups, and shelter confirmation:
             </p>
             {demoAccounts.map((acc) => (
               <button
@@ -187,27 +200,25 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
                 type="button"
                 onClick={() => handleQuickSelect(acc)}
                 disabled={loading}
-                className="w-full p-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-subtle)] hover:border-[var(--color-leaf-green)] transition-all text-left flex items-center justify-between group shadow-xs"
+                className="w-full p-3 rounded-[8px] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--highlight-tint)] hover:border-[var(--border-input)] transition-colors text-left flex items-center justify-between cursor-pointer disabled:opacity-50"
               >
                 <div>
-                  <div className="text-sm font-bold font-['Quicksand'] text-[var(--color-forest-text)] group-hover:text-[var(--color-leaf-green)]">
-                    {acc.name}
-                  </div>
-                  <div className="text-xs text-[var(--color-text-muted)]">
-                    {acc.org} &bull; <span className="capitalize font-semibold text-[var(--color-leaf-green)]">{acc.roleLabel || acc.role}</span>
+                  <div className="text-sm font-semibold text-[var(--text)]">{acc.name}</div>
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    {acc.org} &bull; <span className="capitalize font-medium text-[var(--link-and-focus)]">{acc.roleLabel || acc.role}</span>
                   </div>
                 </div>
-                <div className="px-2 py-1 rounded-full text-[11px] font-bold bg-[var(--color-leaf-green-alpha)] text-[var(--color-leaf-green)]">
-                  Use Role
-                </div>
+                <span className="px-2.5 py-1 rounded-[8px] text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] border border-[var(--border)]">
+                  Select
+                </span>
               </button>
             ))}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
+          <form onSubmit={handleSubmit} className="space-y-3.5 pt-1" noValidate>
             {isRegisterMode && (
               <Input
-                label="Full Name"
+                label="Full name"
                 placeholder="e.g. Maria Gonzalez"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -216,9 +227,9 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
             )}
 
             <Input
-              label="Email Address"
+              label="Email address"
               type="email"
-              placeholder="e.g. you@organization.org"
+              placeholder="you@organization.org"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -235,25 +246,21 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
 
             {isRegisterMode && (
               <>
-                <Select
-                  label="Community Role"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                >
-                  <option value="donor">Food Donor (Canteen / Restaurant / Hostel)</option>
-                  <option value="volunteer">Volunteer Courier (Pickup &amp; Deliver)</option>
-                  <option value="ngo">NGO Shelter Hub (Recipient Kitchen)</option>
+                <Select label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
+                  <option value="donor">Food donor (canteen, dining hall, or restaurant)</option>
+                  <option value="volunteer">Volunteer courier (pickup and delivery)</option>
+                  <option value="ngo">NGO or shelter hub (recipient facility)</option>
                 </Select>
 
                 <Input
-                  label="Organization / Kitchen Name"
+                  label="Organization or kitchen name"
                   placeholder="e.g. Green Valley Dining Hall"
                   value={org}
                   onChange={(e) => setOrg(e.target.value)}
                 />
 
                 <Input
-                  label="Phone Number for Handoffs (Optional)"
+                  label="Contact phone for handoffs (optional)"
                   placeholder="e.g. +91 98765 43210"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -262,18 +269,19 @@ export function AuthModal({ isOpen, onClose, options = {} }) {
             )}
 
             <Button type="submit" variant="primary" loading={loading} className="w-full mt-2">
-              {isRegisterMode ? "Create FoodBridge Account" : "Sign In to FoodBridge"}
+              {isRegisterMode ? "Create account" : "Sign in"}
             </Button>
 
-            <div className="text-center pt-2">
+            <div className="text-center pt-1">
               <button
                 type="button"
-                onClick={() => setIsRegisterMode(!isRegisterMode)}
-                className="text-xs font-semibold text-[var(--color-leaf-green)] hover:underline"
+                onClick={() => {
+                  setIsRegisterMode(!isRegisterMode);
+                  setFormError("");
+                }}
+                className="text-xs font-semibold text-[var(--link-and-focus)] hover:underline cursor-pointer"
               >
-                {isRegisterMode
-                  ? "Already have an account? Sign in"
-                  : "Need a new account? Register here"}
+                {isRegisterMode ? "Already have an account? Sign in" : "Need an account? Register here"}
               </button>
             </div>
           </form>

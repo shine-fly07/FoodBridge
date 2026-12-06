@@ -3,15 +3,21 @@ import L from "leaflet";
 import { MapPin, Building2, X, Navigation } from "lucide-react";
 import { Button } from "../ui/Button";
 
-function markerIcon(color, label) {
+function readCssVar(name, fallback) {
+  if (typeof window === "undefined") return fallback;
+  const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return val || fallback;
+}
+
+function markerIcon(bgColor, textColor, borderColor, label) {
   return L.divIcon({
     className: "fb-delivery-pin",
     html: `<div style="display:flex;flex-direction:column;align-items:center;">
-      <span style="background:${color};color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.25);">${label}</span>
-      <span style="width:12px;height:12px;border-radius:999px;background:${color};border:2px solid #fff;margin-top:2px;"></span>
+      <span style="background:${bgColor};color:${textColor};font-size:11px;font-weight:600;padding:2px 8px;border-radius:8px;white-space:nowrap;border:1px solid ${borderColor};">${label}</span>
+      <span style="width:12px;height:12px;border-radius:999px;background:${bgColor};border:2px solid ${borderColor};margin-top:2px;"></span>
     </div>`,
-    iconSize: [70, 34],
-    iconAnchor: [35, 30],
+    iconSize: [80, 36],
+    iconAnchor: [40, 32],
   });
 }
 
@@ -25,6 +31,13 @@ export function DeliveryMapModal({ isOpen, onClose, listing }) {
 
   useEffect(() => {
     if (!isOpen || !containerRef.current || !listing) return;
+
+    const pickupBg = readCssVar("--primary-button", "#7b1935");
+    const pickupText = readCssVar("--text-on-primary", "#fbf4ef");
+    const dropoffBg = readCssVar("--accent", "#b57e26");
+    const dropoffText = readCssVar("--accent-text", "#22070f");
+    const borderColor = readCssVar("--surface", "#ffffff");
+    const lineColor = readCssVar("--link-and-focus", "#7b1935");
 
     const hasPickup = pickupLat != null && pickupLng != null;
     const hasDropoff = dropoffLat != null && dropoffLng != null;
@@ -44,17 +57,21 @@ export function DeliveryMapModal({ isOpen, onClose, listing }) {
     if (hasPickup) {
       const p = [Number(pickupLat), Number(pickupLng)];
       points.push(p);
-      L.marker(p, { icon: markerIcon("#2F5D3A", "Pickup") }).addTo(map);
+      L.marker(p, { icon: markerIcon(pickupBg, pickupText, borderColor, "Pickup") })
+        .bindPopup(`<strong>Pickup</strong><br/>${listing.pickupAddress || listing.pickup_address || ""}`)
+        .addTo(map);
     }
     if (hasDropoff) {
       const d = [Number(dropoffLat), Number(dropoffLng)];
       points.push(d);
-      L.marker(d, { icon: markerIcon("#7B1FA2", "Drop-off") }).addTo(map);
+      L.marker(d, { icon: markerIcon(dropoffBg, dropoffText, borderColor, "Drop-off") })
+        .bindPopup(`<strong>Drop-off</strong><br/>${listing.dropoffAddress || listing.dropoff_address || ""}`)
+        .addTo(map);
     }
 
     if (points.length === 2) {
-      L.polyline(points, { color: "#2F5D3A", weight: 4, dashArray: "6 8" }).addTo(map);
-      map.fitBounds(L.latLngBounds(points), { padding: [45, 45] });
+      L.polyline(points, { color: lineColor, weight: 3.5, dashArray: "6 8" }).addTo(map);
+      map.fitBounds(L.latLngBounds(points), { padding: [48, 48] });
     }
 
     setTimeout(() => map.invalidateSize(), 100);
@@ -68,21 +85,21 @@ export function DeliveryMapModal({ isOpen, onClose, listing }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="delivery-map-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay)] backdrop-blur-xs"
     >
-      <div className="w-full max-w-2xl rounded-[var(--radius-xl)] bg-[var(--color-bg-surface)] border border-[var(--color-border)] shadow-[var(--shadow-warm-lg)] overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--color-border)] bg-[var(--color-bg-subtle)]">
+      <div className="w-full max-w-2xl rounded-[12px] bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-subtle)] overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--background)]">
           <div className="flex items-center gap-2">
-            <Navigation className="w-4 h-4 text-[var(--color-leaf-green)]" />
-            <h3 id="delivery-map-title" className="font-['Fraunces'] text-lg font-bold text-[var(--color-forest-text)]">
-              Live Rescue Route Map
+            <Navigation className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
+            <h3 id="delivery-map-title" className="font-display text-xl font-semibold text-[var(--text)]">
+              Rescue route map
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close map"
-            className="p-1.5 rounded-full hover:bg-[var(--color-border)] text-[var(--color-text-muted)] cursor-pointer"
+            className="p-1.5 rounded-[8px] hover:bg-[var(--highlight-tint)] text-[var(--text-secondary)] hover:text-[var(--text)] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -90,29 +107,29 @@ export function DeliveryMapModal({ isOpen, onClose, listing }) {
 
         <div ref={containerRef} className="w-full h-80 sm:h-96" />
 
-        <div className="p-4 border-t border-[var(--color-border)] space-y-2 text-xs text-[var(--color-text-muted)]">
+        <div className="p-5 border-t border-[var(--border)] space-y-2 text-xs text-[var(--text-secondary)]">
           <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-[var(--color-leaf-green)] shrink-0" />
+            <MapPin className="w-4 h-4 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
             <span>
-              <strong className="text-[var(--color-forest-text)]">Pickup:</strong>{" "}
+              <strong className="text-[var(--text)]">Pickup:</strong>{" "}
               {listing.pickupAddress || listing.pickup_address}
             </span>
           </div>
           {(listing.dropoffAddress || listing.dropoff_address) && (
             <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-purple-600 shrink-0" />
+              <Building2 className="w-4 h-4 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
               <span>
-                <strong className="text-[var(--color-forest-text)]">Drop-off:</strong>{" "}
+                <strong className="text-[var(--text)]">Drop-off:</strong>{" "}
                 {listing.dropoffAddress || listing.dropoff_address}
               </span>
             </div>
           )}
-          <div className="pt-1 flex items-center justify-between gap-3">
-            <span className="text-[10px] text-[var(--color-text-light)]">
+          <div className="pt-2 flex items-center justify-between gap-3">
+            <span className="text-xs text-[var(--text-secondary)]">
               Map tiles &copy; OpenStreetMap contributors
             </span>
             <Button variant="secondary" size="sm" onClick={onClose}>
-              Close Map
+              Close map
             </Button>
           </div>
         </div>

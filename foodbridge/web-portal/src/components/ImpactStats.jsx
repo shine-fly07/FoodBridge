@@ -4,7 +4,7 @@ import { Card } from "./ui/Card";
 import { calculateWasteKg, calculateCo2eKg } from "../constants/impact";
 import { toFiniteNumber } from "../services/adapters";
 
-export function ImpactStats({ impactData, myOrgImpactData, activeRole }) {
+export function ImpactStats({ impactData, myOrgImpactData }) {
   const [filterMode, setFilterMode] = useState("platform");
 
   const activeStats = filterMode === "org" && myOrgImpactData ? myOrgImpactData : impactData;
@@ -22,86 +22,84 @@ export function ImpactStats({ impactData, myOrgImpactData, activeRole }) {
   );
 
   return (
-    <Card className="mb-8 border-[var(--color-border)] bg-[var(--color-bg-surface)]">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--color-border)]">
+    <Card className="mb-8 border-[var(--border)] bg-[var(--surface)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--border)]">
         <div>
-          <h2 className="font-['Fraunces'] text-lg font-bold text-[var(--color-forest-text)] flex items-center gap-2">
-            <Leaf className="w-5 h-5 text-[var(--color-leaf-green)]" />
-            <span>Environmental Impact & Resource Diversion</span>
+          <h2 className="font-display text-xl font-semibold text-[var(--text)] flex items-center gap-2">
+            <Leaf className="w-5 h-5 text-[var(--link-and-focus)]" aria-hidden="true" />
+            <span>Environmental impact and diversion</span>
           </h2>
-          <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-            Verified resource diversion metrics computed live from rescue logs.
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            Verified resource diversion metrics computed from completed rescue records.
           </p>
         </div>
 
-        {/* Filter Toggle */}
-        <div className="inline-flex p-1 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)] border border-[var(--color-border)] text-xs font-bold font-['Quicksand']">
+        <div className="inline-flex p-1 rounded-[8px] bg-[var(--secondary-soft)] border border-[var(--border)] text-xs font-semibold">
           <button
+            type="button"
             onClick={() => setFilterMode("platform")}
-            className={`px-3 py-1.5 rounded-[var(--radius-sm)] transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors flex items-center gap-1.5 cursor-pointer ${
               filterMode === "platform"
-                ? "bg-[var(--color-leaf-green)] text-white shadow-xs"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+                ? "bg-[var(--primary-button)] text-[var(--text-on-primary)]"
+                : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
             }`}
           >
-            <Globe className="w-3.5 h-3.5" />
+            <Globe className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Platform-wide</span>
           </button>
           <button
+            type="button"
             onClick={() => setFilterMode("org")}
-            className={`px-3 py-1.5 rounded-[var(--radius-sm)] transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors flex items-center gap-1.5 cursor-pointer ${
               filterMode === "org"
-                ? "bg-[var(--color-leaf-green)] text-white shadow-xs"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-forest-text)]"
+                ? "bg-[var(--primary-button)] text-[var(--text-on-primary)]"
+                : "text-[var(--text-on-secondary)] hover:bg-[var(--surface)]/50"
             }`}
           >
-            <Building className="w-3.5 h-3.5" />
-            <span>My Organization</span>
+            <Building className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>My organization</span>
           </button>
         </div>
       </div>
 
-      {/* Metrics Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Metric 1: Total Meals */}
-        <div className="p-4 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/60 border border-[var(--color-border)]">
-          <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)] mb-1 font-bold font-['Quicksand'] uppercase tracking-wider">
-            <span>Meals Diverted</span>
-            <Utensils className="w-4 h-4 text-[var(--color-leaf-green)]" />
+        <div className="p-4 rounded-[8px] bg-[var(--background)] border border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] mb-2">
+            <span>Meals diverted</span>
+            <Utensils className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
           </div>
-          <div className="font-['Fraunces'] text-3xl font-extrabold text-[var(--color-forest-text)]">
-            {totalMeals.toLocaleString()} <span className="text-sm font-semibold text-[var(--color-leaf-green)]">meals</span>
+          <div className="inline-flex items-baseline gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--accent)] text-[var(--accent-text)] font-display text-2xl font-bold">
+            <span>{totalMeals.toLocaleString()}</span>
+            <span className="text-xs font-sans font-semibold">meals</span>
           </div>
-          <p className="text-[11px] text-[var(--color-text-muted)] mt-1">
-            Sum of collected and distributed campus batches
+          <p className="text-xs text-[var(--text-secondary)] mt-2">
+            Sum of collected and shelter-confirmed batches
           </p>
         </div>
 
-        {/* Metric 2: Food Waste Prevented */}
-        <div className="p-4 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/60 border border-[var(--color-border)]">
-          <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)] mb-1 font-bold font-['Quicksand'] uppercase tracking-wider">
-            <span>Landfill Waste Averted</span>
-            <Scale className="w-4 h-4 text-[var(--color-tomato-orange)]" />
+        <div className="p-4 rounded-[8px] bg-[var(--background)] border border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] mb-2">
+            <span>Landfill waste averted</span>
+            <Scale className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
           </div>
-          <div className="font-['Fraunces'] text-3xl font-extrabold text-[var(--color-forest-text)]">
-            {wasteKg.toLocaleString()} <span className="text-sm font-semibold text-[var(--color-tomato-orange)]">kg</span>
+          <div className="font-display text-2xl font-bold text-[var(--text)]">
+            {wasteKg.toLocaleString()} <span className="text-sm font-sans font-semibold text-[var(--link-and-focus)]">kg</span>
           </div>
-          <p className="text-[11px] text-[var(--color-text-muted)] mt-1">
-            Calculated at standardized 0.40 kg edible waste/meal
+          <p className="text-xs text-[var(--text-secondary)] mt-2">
+            Estimated at 0.40 kg edible portion weight per meal
           </p>
         </div>
 
-        {/* Metric 3: Carbon Offset */}
-        <div className="p-4 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/60 border border-[var(--color-border)]">
-          <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)] mb-1 font-bold font-['Quicksand'] uppercase tracking-wider">
-            <span>CO2e Offset</span>
-            <Leaf className="w-4 h-4 text-emerald-600" />
+        <div className="p-4 rounded-[8px] bg-[var(--background)] border border-[var(--border)]">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] mb-2">
+            <span>CO2e offset</span>
+            <Leaf className="w-4 h-4 text-[var(--link-and-focus)]" aria-hidden="true" />
           </div>
-          <div className="font-['Fraunces'] text-3xl font-extrabold text-[var(--color-forest-text)]">
-            {co2eKg.toLocaleString()} <span className="text-sm font-semibold text-emerald-700">kg CO2e</span>
+          <div className="font-display text-2xl font-bold text-[var(--text)]">
+            {co2eKg.toLocaleString()} <span className="text-sm font-sans font-semibold text-[var(--link-and-focus)]">kg CO2e</span>
           </div>
-          <p className="text-[11px] text-[var(--color-text-muted)] mt-1">
-            Methane generation avoided from organic decomposition
+          <p className="text-xs text-[var(--text-secondary)] mt-2">
+            Avoided methane emissions from organic landfill waste
           </p>
         </div>
       </div>

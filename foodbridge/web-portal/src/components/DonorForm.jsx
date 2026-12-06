@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { PlusCircle, Sparkles, CheckCircle2, Crosshair, MapPin, Building2 } from "lucide-react";
+import { PlusCircle, CheckCircle2, Crosshair, MapPin, Building2, AlertCircle } from "lucide-react";
 import { Card } from "./ui/Card";
 import { Button } from "./ui/Button";
 import { Input, Textarea } from "./ui/FormField";
@@ -16,33 +16,35 @@ export function DonorForm({ onPostListing, currentUser }) {
   const [pickupLongitude, setPickupLongitude] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [notes, setNotes] = useState("");
+  const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const toast = useToast();
 
   const expiryPresets = [
-    { label: "45 Mins (Urgent)", val: 45 },
-    { label: "1.5 Hours", val: 90 },
-    { label: "2 Hours (Standard)", val: 120 },
-    { label: "4 Hours", val: 240 },
-    { label: "8 Hours", val: 480 },
+    { label: "45 min (urgent)", val: 45 },
+    { label: "1.5 hours", val: 90 },
+    { label: "2 hours (standard)", val: 120 },
+    { label: "4 hours", val: 240 },
+    { label: "8 hours", val: 480 },
   ];
 
   const hasPin = pickupLatitude !== "" && pickupLongitude !== "";
 
   const fillSample = () => {
-    setTitle("75 Portions Fresh Veg Biryani & Curry");
+    setTitle("75 portions fresh vegetable curry and rice");
     setMeals(75);
     setExpiresInMinutes(90);
-    setPickupAddress("Campus Student Center, Gate 2 Loading Bay");
+    setPickupAddress("Campus Student Center, Gate 2 loading bay");
     setPickupLatitude("12.971600");
     setPickupLongitude("77.594600");
-    setNotes("100% Pure Vegetarian. Packed in sanitized thermal boxes. Hot and ready for dispatch.");
-    toast.info("Auto-filled sample donor pickup details.");
+    setNotes("Vegetarian, packed in sealed thermal containers.");
+    setErrors({});
+    toast.info("Sample batch values filled.");
   };
 
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
-      toast.error("This browser does not support device location.");
+      toast.error("Location services are unavailable in this browser. Choose your pickup point on the map instead.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -51,20 +53,21 @@ export function DonorForm({ onPostListing, currentUser }) {
         const lng = coords.longitude;
         setPickupLatitude(lat.toFixed(6));
         setPickupLongitude(lng.toFixed(6));
+        setErrors((prev) => ({ ...prev, pin: undefined, pickupAddress: undefined }));
         reverseGeocodeCoords(lat, lng)
           .then((addr) => {
             setPickupAddress(addr);
-            toast.success("Current pickup location added.");
+            toast.success("Current pickup location pinned.");
           })
           .catch(() => {
             if (!pickupAddress.trim()) {
               setPickupAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
             }
-            toast.info("Pickup coordinates added.");
+            toast.info("Pickup coordinates saved.");
           });
       },
       (err) => {
-        toast.error(err.message || "Could not read device location.");
+        toast.error(err.message || "Could not access device location. Use 'Choose on map' to place the pickup pin.");
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -73,11 +76,12 @@ export function DonorForm({ onPostListing, currentUser }) {
   const handleConfirmMapPoint = ({ latitude, longitude }) => {
     setPickupLatitude(latitude.toFixed(6));
     setPickupLongitude(longitude.toFixed(6));
+    setErrors((prev) => ({ ...prev, pin: undefined, pickupAddress: undefined }));
     setPickerOpen(false);
     reverseGeocodeCoords(latitude, longitude)
       .then((addr) => {
         setPickupAddress(addr);
-        toast.success("Pickup address updated from the map pin.");
+        toast.success("Pickup address updated from the selected map point.");
       })
       .catch(() => {
         if (!pickupAddress.trim()) {
@@ -88,25 +92,29 @@ export function DonorForm({ onPostListing, currentUser }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const nextErrors = {};
 
-    if (!title.trim()) {
-      toast.error("Please enter a surplus food description.");
-      return;
+    if (!title.trim() || title.trim().length < 3) {
+      nextErrors.title = "Describe the food batch in at least 3 characters (for example, '50 servings rice and lentils').";
     }
     const mealCount = Number(meals);
     if (!Number.isInteger(mealCount) || mealCount < 1) {
-      toast.error("Number of meals must be a positive integer.");
-      return;
+      nextErrors.meals = "Enter a whole number of portions greater than zero.";
     }
-    if (!pickupAddress.trim()) {
-      toast.error("Please specify a pickup location address.");
-      return;
+    if (!pickupAddress.trim() || pickupAddress.trim().length < 5) {
+      nextErrors.pickupAddress = "Enter a full pickup dock or street address (at least 5 characters).";
     }
     if (!hasPin) {
-      toast.error("Please confirm your donor pickup map pin using GPS or the map picker.");
+      nextErrors.pin = "Set a pickup map pin using GPS or 'Choose on map' before publishing.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error("Check the highlighted fields and try publishing again.");
       return;
     }
 
+    setErrors({});
     const safeUntilDate = new Date(Date.now() + Number(expiresInMinutes) * 60000);
 
     setIsSubmitting(true);
@@ -121,8 +129,8 @@ export function DonorForm({ onPostListing, currentUser }) {
         pickupLatitude: Number(pickupLatitude),
         pickupLongitude: Number(pickupLongitude),
         notes: notes.trim(),
-        donor_name: currentUser?.name || "Campus Dining Hall",
-        donor_org: currentUser?.org || "Campus Canteen",
+        donor_name: currentUser?.name || "Partner Kitchen",
+        donor_org: currentUser?.org || "Campus Dining",
       });
 
       setTitle("");
@@ -132,7 +140,7 @@ export function DonorForm({ onPostListing, currentUser }) {
       setPickupLongitude("");
       setNotes("");
     } catch (_err) {
-      // Error handled in hook/App
+      // Handled in hook/App
     } finally {
       setIsSubmitting(false);
     }
@@ -140,50 +148,57 @@ export function DonorForm({ onPostListing, currentUser }) {
 
   return (
     <>
-      <Card className="bg-[var(--color-bg-surface)] border-[var(--color-border)]">
-        <div className="flex items-center justify-between pb-4 mb-5 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-[var(--radius-md)] bg-[var(--color-leaf-green-alpha)] text-[var(--color-leaf-green)]">
-              <PlusCircle className="w-5 h-5" />
+      <Card className="bg-[var(--surface)] border-[var(--border)]">
+        <div className="flex items-start justify-between gap-3 pb-4 mb-5 border-b border-[var(--border)]">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-[8px] bg-[var(--highlight-tint)] text-[var(--link-and-focus)] shrink-0">
+              <PlusCircle className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="font-['Fraunces'] text-lg font-bold text-[var(--color-forest-text)]">
-                Post Surplus Food Listing
+              <h2 className="font-display text-xl font-semibold text-[var(--text)]">
+                Post surplus food batch
               </h2>
-              <p className="text-xs text-[var(--color-text-muted)]">
-                Set your pickup location; accepting NGOs set the drop-off location.
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Provide pickup details and safe-until window. Accepting shelters assign drop-off coordinates.
               </p>
             </div>
           </div>
 
-          <Button size="sm" variant="secondary" onClick={fillSample} title="Fill demo data">
-            <Sparkles className="w-3.5 h-3.5 text-[var(--color-mustard-dark)]" />
-            <span>Demo Data</span>
+          <Button size="sm" variant="secondary" onClick={fillSample} title="Fill sample batch">
+            <span>Fill sample</span>
           </Button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <Input
-            label="Food Item Description"
-            placeholder="e.g., 50 Servings Fresh Vegetarian Pasta & Salad Trays"
+            label="Food batch description"
+            placeholder="e.g. 50 servings fresh vegetable pasta and salad"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            error={errors.title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (errors.title) setErrors((p) => ({ ...p, title: undefined }));
+            }}
             required
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label="Estimated Portions / Meals"
+              label="Estimated portions"
               type="number"
               min="1"
               value={meals}
-              onChange={(e) => setMeals(e.target.value)}
+              error={errors.meals}
+              onChange={(e) => {
+                setMeals(e.target.value);
+                if (errors.meals) setErrors((p) => ({ ...p, meals: undefined }));
+              }}
               required
             />
 
             <div>
-              <label className="block text-xs font-bold font-['Quicksand'] text-[var(--color-forest-text)] uppercase tracking-wider mb-1.5">
-                Safe Window Preset
+              <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
+                Safe holding window
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {expiryPresets.map((preset) => (
@@ -191,10 +206,10 @@ export function DonorForm({ onPostListing, currentUser }) {
                     key={preset.val}
                     type="button"
                     onClick={() => setExpiresInMinutes(preset.val)}
-                    className={`px-2.5 py-1.5 text-xs font-bold font-['Quicksand'] rounded-[var(--radius-sm)] border transition-all cursor-pointer ${
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-[8px] border transition-colors cursor-pointer ${
                       expiresInMinutes === preset.val
-                        ? "bg-[var(--color-leaf-green)] text-white border-[var(--color-leaf-green)] shadow-xs"
-                        : "bg-[var(--color-bg-subtle)] text-[var(--color-forest-text)] border-[var(--color-border)] hover:opacity-90"
+                        ? "bg-[var(--primary-button)] text-[var(--text-on-primary)] border-transparent"
+                        : "bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] border-[var(--border)] hover:bg-[var(--secondary-soft-hover)]"
                     }`}
                   >
                     {preset.label}
@@ -205,64 +220,74 @@ export function DonorForm({ onPostListing, currentUser }) {
           </div>
 
           <Input
-            label="Pickup Address / Dock Location"
-            placeholder="e.g., Dining Hall Gate 3, West Kitchen Loading Dock"
+            label="Pickup address or loading dock"
+            placeholder="e.g. Dining Hall Gate 3, West Kitchen Dock"
             value={pickupAddress}
-            onChange={(e) => setPickupAddress(e.target.value)}
+            error={errors.pickupAddress}
+            onChange={(e) => {
+              setPickupAddress(e.target.value);
+              if (errors.pickupAddress) setErrors((p) => ({ ...p, pickupAddress: undefined }));
+            }}
             required
           />
 
-          {/* Donor Pickup Map Pin Box */}
-          <div className="p-4 rounded-[var(--radius-md)] bg-[var(--color-bg-subtle)]/65 border border-[var(--color-border)] space-y-3">
+          <div className="p-4 rounded-[12px] bg-[var(--background)] border border-[var(--border)] space-y-3">
             <div>
-              <h3 className="text-xs font-bold font-['Quicksand'] text-[var(--color-forest-text)]">
-                Confirm Donor Pickup Map Pin (required)
+              <h3 className="text-xs font-semibold text-[var(--text)]">
+                Pickup map pin (required)
               </h3>
-              <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
-                Pin the exact pickup spot using GPS or the interactive map. Once posted, any NGO can accept this donation and set their drop-off pin.
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Confirm the pickup location via GPS or map selection so couriers can navigate directly.
               </p>
             </div>
 
-            <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--color-bg-surface)] border border-[var(--color-border)] space-y-2.5">
+            <div className="p-3 rounded-[8px] bg-[var(--surface)] border border-[var(--border-input)] space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[var(--color-forest-text)]">Pickup pin</span>
-                <span className={`font-mono text-[11px] ${hasPin ? "text-[var(--color-leaf-green)] font-bold" : "text-[var(--color-text-muted)]"}`}>
+                <span className="font-semibold text-[var(--text)]">Coordinates</span>
+                <span className={`font-mono text-xs ${hasPin ? "text-[var(--link-and-focus)] font-semibold" : "text-[var(--text-secondary)]"}`}>
                   {hasPin ? `${Number(pickupLatitude).toFixed(4)}, ${Number(pickupLongitude).toFixed(4)}` : "Not set"}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="secondary" onClick={handleUseCurrentLocation}>
-                  <Crosshair className="w-3.5 h-3.5 text-[var(--color-leaf-green)]" />
-                  <span>Use My Current Location</span>
+                  <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Use current location</span>
                 </Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => setPickerOpen(true)}>
-                  <MapPin className="w-3.5 h-3.5 text-[var(--color-tomato-orange)]" />
+                  <MapPin className="w-3.5 h-3.5 text-[var(--link-and-focus)]" aria-hidden="true" />
                   <span>Choose on map</span>
                 </Button>
               </div>
             </div>
+
+            {errors.pin && (
+              <p role="alert" className="text-xs font-medium text-[var(--status-error-text)] flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{errors.pin}</span>
+              </p>
+            )}
           </div>
 
-          <div className="p-3 rounded-[var(--radius-sm)] bg-[var(--color-bg-subtle)]/50 border border-[var(--color-border)] flex items-center gap-2 text-[11px] text-[var(--color-text-muted)]">
-            <Building2 className="w-4 h-4 text-[var(--color-leaf-green)] shrink-0" />
-            <span>Drop-off location will be updated automatically once an NGO accepts this donation on the NGO Hub.</span>
+          <div className="p-3 rounded-[8px] bg-[var(--highlight-tint)] border border-[var(--border)] flex items-center gap-2 text-xs text-[var(--text)]">
+            <Building2 className="w-4 h-4 text-[var(--link-and-focus)] shrink-0" aria-hidden="true" />
+            <span>Drop-off coordinates attach automatically when a shelter accepts this batch.</span>
           </div>
 
           <Textarea
-            label="Food Safety & Packaging Notes"
-            placeholder="e.g., Allergen info, thermal container requirements, contact phone"
+            label="Packaging and allergen notes (optional)"
+            placeholder="e.g. Vegetarian trays, allergen details, dock phone extension"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
           />
 
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-[var(--color-text-muted)] font-medium flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[var(--color-leaf-green)]" />
-              <span>Pickup pin saved with donation</span>
+            <span className="text-xs text-[var(--text-secondary)] font-medium flex items-center gap-1.5">
+              <CheckCircle2 className={`w-4 h-4 ${hasPin ? "text-[var(--status-success-text)]" : "text-[var(--text-secondary)]"}`} aria-hidden="true" />
+              <span>{hasPin ? "Pickup pin ready" : "Select pickup pin before publishing"}</span>
             </span>
             <Button type="submit" variant="primary" loading={isSubmitting}>
-              Publish Surplus Listing
+              Publish surplus batch
             </Button>
           </div>
         </form>
@@ -274,7 +299,7 @@ export function DonorForm({ onPostListing, currentUser }) {
         onConfirm={handleConfirmMapPoint}
         initialLatitude={pickupLatitude ? Number(pickupLatitude) : null}
         initialLongitude={pickupLongitude ? Number(pickupLongitude) : null}
-        title="Choose pickup on the map"
+        title="Choose pickup point on map"
       />
     </>
   );

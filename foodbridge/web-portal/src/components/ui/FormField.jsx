@@ -1,70 +1,112 @@
-import React from "react";
+import React, { useId } from "react";
 
 export function Input({ label, error, helperText, id, className = "", ...props }) {
-  const inputId = id || props.name || Math.random().toString(36).substring(2, 9);
+  const generatedId = useId();
+  const inputId = id || props.name || generatedId;
+  const errorId = `${inputId}-error`;
+  const helperId = `${inputId}-helper`;
+
   return (
     <div className="w-full space-y-1.5">
       {label && (
-        <label htmlFor={inputId} className="block text-xs font-bold font-['Quicksand'] text-[var(--color-forest-text)] uppercase tracking-wider">
+        <label htmlFor={inputId} className="block text-xs font-semibold font-sans text-[var(--text)]">
           {label}
         </label>
       )}
       <input
         id={inputId}
-        className={`w-full px-3.5 py-2.5 rounded-[var(--radius-md)] border text-sm font-['Inter'] text-[var(--color-forest-text)] bg-[var(--color-bg-surface)] placeholder:text-[var(--color-text-light)] transition-all duration-200 outline-none focus:border-[var(--color-leaf-green)] focus:ring-2 focus:ring-[var(--color-leaf-green)]/20 ${
-          error ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200" : "border-[var(--color-border)]"
+        aria-invalid={error ? "true" : undefined}
+        aria-describedby={error ? errorId : helperText ? helperId : undefined}
+        className={`w-full px-3.5 py-2.5 rounded-[8px] border text-sm font-sans text-[var(--text)] bg-[var(--surface)] placeholder:text-[var(--text-secondary)] transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-and-focus)] focus:border-[var(--link-and-focus)] disabled:opacity-50 disabled:cursor-not-allowed ${
+          error ? "border-[var(--status-error-text)]" : "border-[var(--border-input)]"
         } ${className}`}
         {...props}
       />
-      {error && <p className="text-xs font-medium text-rose-600 mt-1">{error}</p>}
-      {helperText && !error && <p className="text-xs text-[var(--color-text-muted)] mt-1">{helperText}</p>}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs font-medium text-[var(--status-error-text)] mt-1">
+          {error}
+        </p>
+      )}
+      {helperText && !error && (
+        <p id={helperId} className="text-xs text-[var(--text-secondary)] mt-1">
+          {helperText}
+        </p>
+      )}
     </div>
   );
 }
 
 export function Select({ label, error, helperText, id, children, className = "", ...props }) {
-  const selectId = id || props.name || Math.random().toString(36).substring(2, 9);
+  const generatedId = useId();
+  const selectId = id || props.name || generatedId;
+  const errorId = `${selectId}-error`;
+  const helperId = `${selectId}-helper`;
+
   return (
     <div className="w-full space-y-1.5">
       {label && (
-        <label htmlFor={selectId} className="block text-xs font-bold font-['Quicksand'] text-[var(--color-forest-text)] uppercase tracking-wider">
+        <label htmlFor={selectId} className="block text-xs font-semibold font-sans text-[var(--text)]">
           {label}
         </label>
       )}
       <select
         id={selectId}
-        className={`w-full px-3.5 py-2.5 rounded-[var(--radius-md)] border text-sm font-['Inter'] text-[var(--color-forest-text)] bg-[var(--color-bg-surface)] transition-all duration-200 outline-none focus:border-[var(--color-leaf-green)] focus:ring-2 focus:ring-[var(--color-leaf-green)]/20 ${
-          error ? "border-rose-400 focus:border-rose-500" : "border-[var(--color-border)]"
+        aria-invalid={error ? "true" : undefined}
+        aria-describedby={error ? errorId : helperText ? helperId : undefined}
+        className={`w-full px-3.5 py-2.5 rounded-[8px] border text-sm font-sans text-[var(--text)] bg-[var(--surface)] transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-and-focus)] focus:border-[var(--link-and-focus)] disabled:opacity-50 disabled:cursor-not-allowed ${
+          error ? "border-[var(--status-error-text)]" : "border-[var(--border-input)]"
         } ${className}`}
         {...props}
       >
         {children}
       </select>
-      {error && <p className="text-xs font-medium text-rose-600 mt-1">{error}</p>}
-      {helperText && !error && <p className="text-xs text-[var(--color-text-muted)] mt-1">{helperText}</p>}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs font-medium text-[var(--status-error-text)] mt-1">
+          {error}
+        </p>
+      )}
+      {helperText && !error && (
+        <p id={helperId} className="text-xs text-[var(--text-secondary)] mt-1">
+          {helperText}
+        </p>
+      )}
     </div>
   );
 }
 
 export function Textarea({ label, error, helperText, id, rows = 3, className = "", ...props }) {
-  const textareaId = id || props.name || Math.random().toString(36).substring(2, 9);
+  const generatedId = useId();
+  const textareaId = id || props.name || generatedId;
+  const errorId = `${textareaId}-error`;
+  const helperId = `${textareaId}-helper`;
+
   return (
     <div className="w-full space-y-1.5">
       {label && (
-        <label htmlFor={textareaId} className="block text-xs font-bold font-['Quicksand'] text-[var(--color-forest-text)] uppercase tracking-wider">
+        <label htmlFor={textareaId} className="block text-xs font-semibold font-sans text-[var(--text)]">
           {label}
         </label>
       )}
       <textarea
         id={textareaId}
         rows={rows}
-        className={`w-full px-3.5 py-2.5 rounded-[var(--radius-md)] border text-sm font-['Inter'] text-[var(--color-forest-text)] bg-[var(--color-bg-surface)] placeholder:text-[var(--color-text-light)] transition-all duration-200 outline-none focus:border-[var(--color-leaf-green)] focus:ring-2 focus:ring-[var(--color-leaf-green)]/20 ${
-          error ? "border-rose-400 focus:border-rose-500" : "border-[var(--color-border)]"
+        aria-invalid={error ? "true" : undefined}
+        aria-describedby={error ? errorId : helperText ? helperId : undefined}
+        className={`w-full px-3.5 py-2.5 rounded-[8px] border text-sm font-sans text-[var(--text)] bg-[var(--surface)] placeholder:text-[var(--text-secondary)] transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-and-focus)] focus:border-[var(--link-and-focus)] disabled:opacity-50 disabled:cursor-not-allowed ${
+          error ? "border-[var(--status-error-text)]" : "border-[var(--border-input)]"
         } ${className}`}
         {...props}
       />
-      {error && <p className="text-xs font-medium text-rose-600 mt-1">{error}</p>}
-      {helperText && !error && <p className="text-xs text-[var(--color-text-muted)] mt-1">{helperText}</p>}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs font-medium text-[var(--status-error-text)] mt-1">
+          {error}
+        </p>
+      )}
+      {helperText && !error && (
+        <p id={helperId} className="text-xs text-[var(--text-secondary)] mt-1">
+          {helperText}
+        </p>
+      )}
     </div>
   );
 }

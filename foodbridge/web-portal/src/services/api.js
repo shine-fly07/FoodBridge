@@ -449,6 +449,13 @@ function handleLocalMockApi(path, method, body, userId) {
     return { certificate: cert, verified: true };
   }
 
+  // GET /api/users/partners
+  if (path === "/api/users/partners" || path === "/api/users") {
+    return {
+      data: Object.values(SEED_USERS).map((u) => ({ id: u.id, name: u.name, role: u.role, org: u.org })),
+    };
+  }
+
   // POST /api/volunteer-alerts
   if (path === "/api/volunteer-alerts" && method === "POST") {
     return { ok: true, notified: true, listingId: body?.listingId };
@@ -741,4 +748,9 @@ export async function fetchMonthlyImpact() {
 export async function fetchAuditSummary() {
   const res = await apiCall("/api/audits/summary");
   return adaptAuditSummary(res);
+}
+
+export async function fetchPartners() {
+  const res = await apiCall("/api/users/partners");
+  return Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
 }
