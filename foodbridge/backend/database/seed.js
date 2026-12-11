@@ -26,8 +26,8 @@ export async function runSeed() {
   try {
     await client.query("BEGIN");
 
-    // Standard demo users
-    const passwordHash = await bcrypt.hash("password123", 10);
+    // Standard demo users (bcrypt cost 12)
+    const passwordHash = await bcrypt.hash("password123", 12);
 
     const demoUsers = [
       {
