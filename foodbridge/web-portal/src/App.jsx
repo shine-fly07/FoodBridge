@@ -49,10 +49,6 @@ function ScrollHandler() {
 }
 
 function MainAppContent() {
-<<<<<<< HEAD
-  const { currentUser, activeRole, setActiveRole, authModalOpen, authModalOptions, openAuthModal, closeAuthModal, logout } = useAuth();
-  const { listings, loading, refresh, addListing, accept, claim, collect, deliver, confirmDelivery, cancel, totalDivertedMeals, availableListings } = useListings();
-=======
   const location = useLocation();
   const { currentUser, isAuthenticated, activeRole, setActiveRole, authModalOpen, authModalOptions, openAuthModal, closeAuthModal, logout } = useAuth();
   const {
@@ -73,7 +69,6 @@ function MainAppContent() {
     availableListings,
   } = useListings();
   const toast = useToast();
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
 
   const [apiUnreachable, setApiUnreachable] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
@@ -125,15 +120,6 @@ function MainAppContent() {
     return actionFn();
   };
 
-<<<<<<< HEAD
-  const handleAction = async (id, actionType, details) => {
-    if (actionType === "accept") return accept(id, details?.dropoffAddress);
-    if (actionType === "claim") return claim(id);
-    if (actionType === "collect") return collect(id);
-    if (actionType === "deliver") return deliver(id);
-    if (actionType === "confirm-delivery") return confirmDelivery(id);
-    if (actionType === "cancel") return cancel(id);
-=======
   const handlePostListing = async (formData) => {
     return executeProtectedAction("donor", () => addListing(formData));
   };
@@ -148,7 +134,6 @@ function MainAppContent() {
     if (actionType === "deliver") return executeProtectedAction("volunteer", () => deliver(id));
     if (actionType === "distribute") return executeProtectedAction("ngo", () => distribute(id));
     if (actionType === "cancel") return executeProtectedAction("donor", () => cancel(id));
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   };
 
   return (

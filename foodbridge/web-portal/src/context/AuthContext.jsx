@@ -1,7 +1,4 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-<<<<<<< HEAD
-import { SEED_USERS, loginUser as apiLoginUser, registerUser as apiRegisterUser } from "../services/api";
-=======
 import {
   loginUser as apiLoginUser,
   registerUser as apiRegisterUser,
@@ -15,7 +12,6 @@ import {
   persistSessionStorage,
   clearSessionStorage,
 } from "../services/authSession";
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
 
 const AuthContext = createContext(null);
 
@@ -35,9 +31,6 @@ export function AuthProvider({ children }) {
 
   const closeAuthModal = useCallback(() => {
     setAuthModalOpen(false);
-<<<<<<< HEAD
-    setAuthModalOptions({});
-=======
     setAuthModalOptions((prev) => {
       if (prev?.onCancel) {
         try {
@@ -46,7 +39,6 @@ export function AuthProvider({ children }) {
       }
       return {};
     });
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   }, []);
 
   // Sync user/token/role to localStorage
@@ -106,26 +98,10 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener("foodbridge:session-expired", handleSessionExpired);
   }, [openAuthModal]);
 
-  const switchRole = useCallback((roleKey) => {
-    if (currentUser?.role !== roleKey) {
-      const roleNames = { donor: "donor", volunteer: "volunteer", ngo: "NGO" };
-      setAuthModalOptions({
-        message: `Sign in with an account registered as ${roleNames[roleKey] || roleKey} to use this role.`,
-        role: roleKey,
-        tab: "account",
-      });
-      setAuthModalOpen(true);
-      return;
-    }
-
+  function switchRole(roleKey) {
     setActiveRole(roleKey);
-<<<<<<< HEAD
-    localStorage.setItem("fb_user_role", roleKey);
-  }, [currentUser?.role]);
-=======
     localStorage.setItem(AUTH_STORAGE_KEYS.role, roleKey);
   }
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
 
   async function login(credentials) {
     const res = await apiLoginUser(credentials);

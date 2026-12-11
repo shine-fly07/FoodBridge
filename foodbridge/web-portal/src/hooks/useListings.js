@@ -2,23 +2,14 @@ import { useState, useEffect, useCallback } from "react";
 import {
   fetchListings,
   createListing as apiCreateListing,
-<<<<<<< HEAD
-  acceptListing as apiAcceptListing,
-=======
   acceptNgoListing as apiAcceptNgoListing,
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   claimListing as apiClaimListing,
   arriveListing as apiArriveListing,
   collectListing as apiCollectListing,
-<<<<<<< HEAD
-  deliverListing as apiDeliverListing,
-  confirmDeliveryListing as apiConfirmDeliveryListing,
-=======
   startDeliveryListing as apiStartDeliveryListing,
   arriveDropoffListing as apiArriveDropoffListing,
   deliverListing as apiDeliverListing,
   distributeListing as apiDistributeListing,
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   cancelListing as apiCancelListing,
 } from "../services/api";
 import { adaptListingsResponse } from "../services/adapters";
@@ -132,16 +123,6 @@ export function useListings(pollIntervalMs = 20000) {
     }
   };
 
-<<<<<<< HEAD
-  const accept = async (id, dropoffAddress) => {
-    try {
-      const updated = await apiAcceptListing(id, dropoffAddress, currentUser);
-      toast.success("Donation accepted. Volunteers can now claim the delivery.");
-      await loadListings(true);
-      return updated;
-    } catch (err) {
-      toast.error(err.message || "Could not accept donation.");
-=======
   const arrive = async (id) => {
     try {
       const updated = await apiArriveListing(id, currentUser);
@@ -150,7 +131,6 @@ export function useListings(pollIntervalMs = 20000) {
       return updated;
     } catch (err) {
       toast.error(err.message || "Could not update arrival status.");
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
       throw err;
     }
   };
@@ -167,9 +147,6 @@ export function useListings(pollIntervalMs = 20000) {
     }
   };
 
-<<<<<<< HEAD
-  const deliver = async (id) => {
-=======
   const startDelivery = async (id) => {
     try {
       const updated = await apiStartDeliveryListing(id, currentUser);
@@ -207,26 +184,13 @@ export function useListings(pollIntervalMs = 20000) {
   };
 
   const distribute = async (id) => {
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
     try {
-      const updated = await apiDeliverListing(id, currentUser);
-      toast.success("Delivery reported. The NGO must confirm receipt.");
+      const updated = await apiDistributeListing(id, currentUser);
+      toast.success("Distribution confirmed! Impact metrics updated.");
       await loadListings(true);
       return updated;
     } catch (err) {
-      toast.error(err.message || "Could not report delivery.");
-      throw err;
-    }
-  };
-
-  const confirmDelivery = async (id) => {
-    try {
-      const updated = await apiConfirmDeliveryListing(id, currentUser);
-      toast.success("Food receipt confirmed. Delivery is complete.");
-      await loadListings(true);
-      return updated;
-    } catch (err) {
-      toast.error(err.message || "Could not confirm food receipt.");
+      toast.error(err.message || "Could not confirm distribution.");
       throw err;
     }
   };
@@ -246,35 +210,20 @@ export function useListings(pollIntervalMs = 20000) {
   // Filtered views
   const now = Date.now();
   const availableListings = listings.filter((l) => {
-<<<<<<< HEAD
-    const isAvailable = l.status === "accepted";
-=======
     const isAvailable = l.status === "available";
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
     const expiry = l.expiresAt || l.expires_at || l.safe_until;
     const notExpired = !expiry || new Date(expiry).getTime() > now;
     return isAvailable && notExpired;
   });
 
-<<<<<<< HEAD
-  const claimedListings = listings.filter((l) => l.status === "claimed");
-  const collectedListings = listings.filter((l) => l.status === "collected");
-  const deliveredListings = listings.filter((l) => l.status === "delivered");
-  const distributedListings = listings.filter((l) => l.status === "distributed");
-=======
   const claimedListings = listings.filter((l) => ["claimed", "accepted", "arrived_at_pickup"].includes(l.status));
   const collectedListings = listings.filter((l) => ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff"].includes(l.status));
   const distributedListings = listings.filter((l) => ["delivered", "distributed"].includes(l.status));
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   const cancelledListings = listings.filter((l) => l.status === "cancelled");
   const expiredListings = listings.filter((l) => l.status === "expired");
 
   const totalDivertedMeals = listings
-<<<<<<< HEAD
-    .filter((l) => ["collected", "delivered", "distributed"].includes(l.status))
-=======
     .filter((l) => ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff", "delivered", "distributed"].includes(l.status))
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
     .reduce((sum, l) => sum + (Number(l.meals) || 0), 0);
 
   return {
@@ -283,28 +232,18 @@ export function useListings(pollIntervalMs = 20000) {
     error,
     refresh: () => loadListings(false),
     addListing,
-<<<<<<< HEAD
-    accept,
-=======
     acceptNgo,
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
     claim,
     arrive,
     collect,
-<<<<<<< HEAD
-    deliver,
-    confirmDelivery,
-=======
     startDelivery,
     arriveDropoff,
     deliver,
     distribute,
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
     cancel,
     availableListings,
     claimedListings,
     collectedListings,
-    deliveredListings,
     distributedListings,
     cancelledListings,
     expiredListings,
