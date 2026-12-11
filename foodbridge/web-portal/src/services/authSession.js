@@ -1,15 +1,38 @@
-export const DEMO_OFFLINE_TOKEN = "demo-offline-token";
+export const LEGACY_AUTH_STORAGE_KEYS = [
+  "fb_token",
+  "fb_user",
+  "fb_user_id",
+  "fb_user_role",
+  "fb_mock_listings",
+  "fb_certificates",
+];
 
-export const AUTH_STORAGE_KEYS = {
-  token: "fb_token",
-  user: "fb_user",
-  userId: "fb_user_id",
-  role: "fb_user_role",
-};
+export const AUTH_SYNC_CHANNEL = "foodbridge_auth";
+export const AUTH_SYNC_STORAGE_KEY = "fb_auth_sync";
+
+const TAB_ID =
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `tab-${Math.random().toString(36).slice(2)}-${Date.now()}`;
+
+// Short-lived access JWT lives strictly in JS memory (never in localStorage or URLs).
+let memoryAccessToken = null;
+
+export function getMemoryToken() {
+  return memoryAccessToken;
+}
+
+export function setMemoryToken(token) {
+  memoryAccessToken = typeof token === "string" && token.trim() ? token.trim() : null;
+  return memoryAccessToken;
+}
+
+export function clearMemoryToken() {
+  memoryAccessToken = null;
+}
 
 /**
- * Decode a JWT payload without verifying its signature (client-side expiry check only).
- * Returns null when the token is malformed or not a JWT.
+ * Decode a JWT payload for client-side expiry scheduling only (never trusts signature).
  */
 export function parseJwtPayload(token) {
   if (!token || typeof token !== "string") return null;
@@ -24,106 +47,116 @@ export function parseJwtPayload(token) {
         : Buffer.from(padded, "base64").toString("utf8");
     const payload = JSON.parse(json);
     return payload && typeof payload === "object" ? payload : null;
-  } catch (_e) {
+  } catch {
     return null;
   }
 }
 
 /**
- * Check whether a JWT is malformed or past its `exp` timestamp.
- * Offline demo tokens are not JWTs and are handled separately.
+ * Check whether an access JWT is missing, malformed, or past its `exp` claim.
  */
 export function isTokenExpired(token, nowMs = Date.now()) {
-  if (!token || token === DEMO_OFFLINE_TOKEN) return false;
   const payload = parseJwtPayload(token);
-  if (!payload) return true;
-  if (typeof payload.exp === "number" && payload.exp * 1000 <= nowMs) {
-    return true;
-  }
-  return false;
+  if (!payload || typeof payload.exp !== "number") return true;
+  return payload.exp * 1000 <= nowMs;
 }
 
 /**
- * Clear all persisted auth keys from storage.
+ * Determine whether an access token should be silently refreshed proactively.
  */
-export function clearSessionStorage(storage) {
-  if (!storage) return;
-  storage.removeItem(AUTH_STORAGE_KEYS.token);
-  storage.removeItem(AUTH_STORAGE_KEYS.user);
-  storage.removeItem(AUTH_STORAGE_KEYS.userId);
-  storage.removeItem(AUTH_STORAGE_KEYS.role);
+export function shouldRefreshToken(token, nowMs = Date.now(), bufferMs = 60_000) {
+  const payload = parseJwtPayload(token);
+  if (!payload || typeof payload.exp !== "number") return true;
+  return payload.exp * 1000 - nowMs <= bufferMs;
 }
 
 /**
- * Persist an authenticated user and optional JWT to storage.
+ * Remove any legacy or leftover persisted auth keys from browser storage.
  */
-export function persistSessionStorage(storage, user, token) {
+export function clearLegacyAuthStorage(storage) {
   if (!storage) return;
-  if (token) {
-    storage.setItem(AUTH_STORAGE_KEYS.token, token);
-  }
-  if (user) {
-    storage.setItem(AUTH_STORAGE_KEYS.user, JSON.stringify(user));
-    if (user.id != null) {
-      storage.setItem(AUTH_STORAGE_KEYS.userId, String(user.id));
-    }
-    if (user.role) {
-      storage.setItem(AUTH_STORAGE_KEYS.role, user.role);
+  for (const key of LEGACY_AUTH_STORAGE_KEYS) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      // Ignore storage access errors in restricted contexts
     }
   }
 }
 
 /**
- * Restore a valid session from storage. Returns `{ user, token, role }`.
- * Never fabricates a logged-in user when no token exists, and clears expired tokens.
+ * Broadcast a non-secret auth state change ("LOGIN" or "LOGOUT") to other open tabs.
  */
-export function readStoredSession(storage, nowMs = Date.now()) {
-  if (!storage) return { user: null, token: null, role: "donor" };
+export function broadcastAuthEvent(type, { channelFactory, storage } = {}) {
+  const payload = { type, tabId: TAB_ID, ts: Date.now(), nonce: Math.random().toString(36).slice(2, 8) };
 
-  const token = storage.getItem(AUTH_STORAGE_KEYS.token);
-  const storedRole = storage.getItem(AUTH_STORAGE_KEYS.role) || "donor";
-
-  if (!token) {
-    // Clean up any orphaned user record left without a token
-    storage.removeItem(AUTH_STORAGE_KEYS.user);
-    storage.removeItem(AUTH_STORAGE_KEYS.userId);
-    return { user: null, token: null, role: storedRole };
-  }
-
-  if (token !== DEMO_OFFLINE_TOKEN && isTokenExpired(token, nowMs)) {
-    clearSessionStorage(storage);
-    return { user: null, token: null, role: "donor" };
-  }
-
-  let user = null;
   try {
-    const rawUser = storage.getItem(AUTH_STORAGE_KEYS.user);
-    if (rawUser) user = JSON.parse(rawUser);
-  } catch (_e) {
-    user = null;
+    if (channelFactory) {
+      const ch = channelFactory(AUTH_SYNC_CHANNEL);
+      ch.postMessage(payload);
+      ch.close?.();
+    } else if (typeof BroadcastChannel === "function") {
+      const ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+      ch.postMessage(payload);
+      ch.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel unavailability
   }
 
-  if (!user && token !== DEMO_OFFLINE_TOKEN) {
-    const payload = parseJwtPayload(token);
-    if (payload?.id && payload?.role) {
-      user = {
-        id: payload.id,
-        name: payload.name || "FoodBridge User",
-        email: payload.email || "",
-        role: payload.role,
-        org: payload.org || null,
-      };
+  const targetStorage = storage || (typeof window !== "undefined" ? window.localStorage : null);
+  if (targetStorage) {
+    try {
+      targetStorage.setItem(AUTH_SYNC_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+/**
+ * Subscribe to cross-tab auth events ("LOGIN" / "LOGOUT") using BroadcastChannel + storage fallback.
+ */
+export function subscribeAuthSync(onEvent) {
+  if (typeof window === "undefined") return () => {};
+  let lastSeenNonce = null;
+
+  const emitIfForeign = (data) => {
+    if (!data || typeof data !== "object") return;
+    if (data.tabId === TAB_ID) return;
+    if (data.nonce && data.nonce === lastSeenNonce) return;
+    lastSeenNonce = data.nonce || null;
+    if (data.type === "LOGIN" || data.type === "LOGOUT") {
+      onEvent(data);
+    }
+  };
+
+  let channel = null;
+  if (typeof BroadcastChannel === "function") {
+    try {
+      channel = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+      channel.onmessage = (event) => emitIfForeign(event?.data);
+    } catch {
+      channel = null;
     }
   }
 
-  if (!user) {
-    clearSessionStorage(storage);
-    return { user: null, token: null, role: "donor" };
-  }
+  const handleStorage = (event) => {
+    if (event.key !== AUTH_SYNC_STORAGE_KEY || !event.newValue) return;
+    try {
+      emitIfForeign(JSON.parse(event.newValue));
+    } catch {
+      // Ignore malformed storage payload
+    }
+  };
+  window.addEventListener("storage", handleStorage);
 
-  return {
-    user,
-    token,
-    role: user.role || storedRole,
+  return () => {
+    if (channel) {
+      try {
+        channel.close();
+      } catch {}
+    }
+    window.removeEventListener("storage", handleStorage);
   };
 }

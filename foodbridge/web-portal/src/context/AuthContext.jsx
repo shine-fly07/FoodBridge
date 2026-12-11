@@ -2,25 +2,27 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import {
   loginUser as apiLoginUser,
   registerUser as apiRegisterUser,
+  logoutUser as apiLogoutUser,
   fetchCurrentUser,
+  refreshAccessToken,
+  checkBackendHealth,
+  subscribeApiStatus,
 } from "../services/api";
 import {
-  DEMO_OFFLINE_TOKEN,
-  AUTH_STORAGE_KEYS,
-  isTokenExpired,
-  readStoredSession,
-  persistSessionStorage,
-  clearSessionStorage,
+  getMemoryToken,
+  setMemoryToken,
+  clearMemoryToken,
+  clearLegacyAuthStorage,
+  broadcastAuthEvent,
+  subscribeAuthSync,
 } from "../services/authSession";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const initialSession = readStoredSession(typeof window !== "undefined" ? window.localStorage : null);
-
-  const [currentUser, setCurrentUser] = useState(initialSession.user);
-  const [token, setToken] = useState(initialSession.token);
-  const [activeRole, setActiveRole] = useState(initialSession.role);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [apiStatus, setApiStatus] = useState({ reachable: null, mode: null });
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalOptions, setAuthModalOptions] = useState({});
 
@@ -35,85 +37,98 @@ export function AuthProvider({ children }) {
       if (prev?.onCancel) {
         try {
           prev.onCancel();
-        } catch (_e) {}
+        } catch {}
       }
       return {};
     });
   }, []);
 
-  // Sync user/token/role to localStorage
-  useEffect(() => {
-    if (currentUser && token) {
-      persistSessionStorage(localStorage, currentUser, token);
-    } else if (!currentUser && !token) {
-      localStorage.removeItem(AUTH_STORAGE_KEYS.user);
-      localStorage.removeItem(AUTH_STORAGE_KEYS.userId);
-      localStorage.removeItem(AUTH_STORAGE_KEYS.token);
-    }
-  }, [currentUser, token]);
+  const clearClientSession = useCallback(() => {
+    clearMemoryToken();
+    clearLegacyAuthStorage(typeof window !== "undefined" ? window.localStorage : null);
+    setCurrentUser(null);
+  }, []);
 
-  // Verify existing JWT against /api/users/me on mount
+  const restoreSessionFromBackend = useCallback(async () => {
+    try {
+      const refreshed = await refreshAccessToken();
+      if (!refreshed?.token) {
+        clearClientSession();
+        return null;
+      }
+
+      const meRes = await fetchCurrentUser();
+      const verifiedUser = meRes?.user || (meRes?.id ? meRes : null);
+      if (!verifiedUser) {
+        clearClientSession();
+        return null;
+      }
+      setCurrentUser(verifiedUser);
+      return verifiedUser;
+    } catch {
+      clearClientSession();
+      return null;
+    }
+  }, [clearClientSession]);
+
+  // On mount: wipe legacy localStorage tokens, check backend health, restore session via cookie + /me
   useEffect(() => {
     let active = true;
-    async function verifySession() {
-      if (!token || token === DEMO_OFFLINE_TOKEN) return;
-      if (isTokenExpired(token)) {
-        clearSessionStorage(localStorage);
-        if (active) {
-          setToken(null);
-          setCurrentUser(null);
-        }
-        return;
-      }
-      try {
-        const res = await fetchCurrentUser();
-        const verifiedUser = res?.user || (res?.id ? res : null);
-        if (active && verifiedUser) {
-          setCurrentUser(verifiedUser);
-          if (verifiedUser.role) {
-            setActiveRole(verifiedUser.role);
-          }
-        }
-      } catch (_err) {
-        // 401 is handled via foodbridge:session-expired listener; network errors fall back gracefully
-      }
+    clearLegacyAuthStorage(typeof window !== "undefined" ? window.localStorage : null);
+
+    const unsubscribeStatus = subscribeApiStatus((nextStatus) => {
+      if (active) setApiStatus(nextStatus);
+    });
+
+    async function init() {
+      await Promise.allSettled([checkBackendHealth(), restoreSessionFromBackend()]);
+      if (active) setAuthLoading(false);
     }
-    verifySession();
+    init();
+
+    const unsubscribeSync = subscribeAuthSync((event) => {
+      if (!active) return;
+      if (event.type === "LOGOUT") {
+        clearClientSession();
+        setAuthModalOpen(false);
+        setAuthModalOptions({});
+      } else if (event.type === "LOGIN") {
+        restoreSessionFromBackend();
+      }
+    });
+
     return () => {
       active = false;
+      unsubscribeStatus();
+      unsubscribeSync();
     };
-  }, [token]);
+  }, [clearClientSession, restoreSessionFromBackend]);
 
-  // Session expiration listener
+  // Mid-session expiration / revocation listener
   useEffect(() => {
     function handleSessionExpired(event) {
-      clearSessionStorage(localStorage);
-      setToken(null);
-      setCurrentUser(null);
+      clearClientSession();
+      broadcastAuthEvent("LOGOUT");
       openAuthModal({
         message: event.detail?.message || "Your session has expired. Please sign in again.",
       });
     }
     window.addEventListener("foodbridge:session-expired", handleSessionExpired);
     return () => window.removeEventListener("foodbridge:session-expired", handleSessionExpired);
-  }, [openAuthModal]);
-
-  function switchRole(roleKey) {
-    setActiveRole(roleKey);
-    localStorage.setItem(AUTH_STORAGE_KEYS.role, roleKey);
-  }
+  }, [clearClientSession, openAuthModal]);
 
   async function login(credentials) {
     const res = await apiLoginUser(credentials);
-    const user = res?.user || res;
-    const nextToken = res?.token || DEMO_OFFLINE_TOKEN;
-
-    persistSessionStorage(localStorage, user, nextToken);
-    setToken(nextToken);
-    setCurrentUser(user);
-    if (user?.role) {
-      setActiveRole(user.role);
+    const user = res?.user;
+    const nextToken = res?.token;
+    if (!nextToken || !user) {
+      throw new Error("Sign-in succeeded without valid session credentials. Try again.");
     }
+
+    setMemoryToken(nextToken);
+    clearLegacyAuthStorage(typeof window !== "undefined" ? window.localStorage : null);
+    setCurrentUser(user);
+    broadcastAuthEvent("LOGIN");
     setAuthModalOpen(false);
     setAuthModalOptions({});
     return user;
@@ -121,36 +136,45 @@ export function AuthProvider({ children }) {
 
   async function signup(userData) {
     const res = await apiRegisterUser(userData);
-    const user = res?.user || res;
-    const nextToken = res?.token || DEMO_OFFLINE_TOKEN;
-
-    persistSessionStorage(localStorage, user, nextToken);
-    setToken(nextToken);
-    setCurrentUser(user);
-    if (user?.role) {
-      setActiveRole(user.role);
+    const user = res?.user;
+    const nextToken = res?.token;
+    if (!nextToken || !user) {
+      throw new Error("Account created, but session initialization failed. Please sign in.");
     }
+
+    setMemoryToken(nextToken);
+    clearLegacyAuthStorage(typeof window !== "undefined" ? window.localStorage : null);
+    setCurrentUser(user);
+    broadcastAuthEvent("LOGIN");
     setAuthModalOpen(false);
     setAuthModalOptions({});
     return user;
   }
 
-  function logout() {
-    clearSessionStorage(localStorage);
-    setToken(null);
-    setCurrentUser(null);
-    setActiveRole("donor");
+  async function logout() {
+    try {
+      await apiLogoutUser();
+    } catch {
+      // Clear local session even if backend is unreachable
+    } finally {
+      clearClientSession();
+      broadcastAuthEvent("LOGOUT");
+    }
   }
+
+  const isDemoBackend =
+    apiStatus.reachable === true && apiStatus.mode === "demo" && !import.meta.env.PROD;
 
   return (
     <AuthContext.Provider
       value={{
         currentUser,
         setCurrentUser,
-        token,
-        isAuthenticated: Boolean(currentUser && token),
-        activeRole,
-        setActiveRole: switchRole,
+        authLoading,
+        isAuthenticated: Boolean(currentUser && getMemoryToken()),
+        userRole: currentUser?.role || null,
+        apiReachable: apiStatus.reachable,
+        isDemoBackend,
         authModalOpen,
         authModalOptions,
         openAuthModal,
