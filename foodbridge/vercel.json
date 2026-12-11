@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm --prefix web-portal install --include=dev && npm --prefix backend install --omit=dev",
+  "buildCommand": "npm --prefix web-portal run build",
+  "outputDirectory": "web-portal/dist",
+  "functions": {
+    "api/**": {
+      "includeFiles": "{backend,shared}/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index?__fb_path=$1" },
+    { "source": "/landing.html", "destination": "/index.html" },
+    { "source": "/donate.html", "destination": "/index.html" },
+    { "source": "/courier.html", "destination": "/index.html" },
+    { "source": "/ngo-hub.html", "destination": "/index.html" },
+    { "source": "/portal.html", "destination": "/index.html" },
+    { "source": "/app.html", "destination": "/index.html" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

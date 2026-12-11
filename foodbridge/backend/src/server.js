@@ -76,22 +76,33 @@ const allowedOrigins = (process.env.CORS_ORIGIN ?? "")
 const isDemoCorsAllowed = process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";
 
 app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.length === 0) {
-        return callback(null, true);
-      }
-      const normalized = origin.replace(/\/+$/, "");
-      if (allowedOrigins.includes(normalized)) {
-        return callback(null, true);
-      }
-      return callback(new AppError("CORS_FORBIDDEN", 403, `Origin ${origin} is not allowed by CORS policy.`));
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: isDemoCorsAllowed
-      ? ["Content-Type", "Authorization", "X-FoodBridge-CSRF", "x-user-id", "x-api-key"]
-      : ["Content-Type", "Authorization", "X-FoodBridge-CSRF", "x-api-key"],
+  cors((req, callback) => {
+    const originHeader = req.get("origin");
+    const corsOptions = {
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: isDemoCorsAllowed
+        ? ["Content-Type", "Authorization", "X-FoodBridge-CSRF", "x-user-id", "x-api-key"]
+        : ["Content-Type", "Authorization", "X-FoodBridge-CSRF", "x-api-key"],
+    };
+
+    if (!originHeader || allowedOrigins.length === 0) {
+      return callback(null, { ...corsOptions, origin: true });
+    }
+
+    const normalized = originHeader.replace(/\/+$/, "");
+    const hostHeader = req.get("x-forwarded-host") || req.get("host");
+    const proto = req.get("x-forwarded-proto") || req.protocol || "https";
+    const sameHostOrigin = hostHeader ? `${proto}://${hostHeader}` : "";
+
+    if (
+      allowedOrigins.includes(normalized) ||
+      (process.env.VERCEL === "1" && sameHostOrigin && normalized === sameHostOrigin)
+    ) {
+      return callback(null, { ...corsOptions, origin: true });
+    }
+
+    return callback(new AppError("CORS_FORBIDDEN", 403, `Origin ${originHeader} is not allowed by CORS policy.`));
   })
 );
 
@@ -143,8 +154,13 @@ const mapLimiter = rateLimit({
 app.use("/api", apiLimiter);
 
 // Health check endpoint
-const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../package.json");
-const pkgVersion = JSON.parse(readFileSync(pkgPath, "utf8")).version || "0.1.0";
+let pkgVersion = "0.1.0";
+try {
+  const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../package.json");
+  pkgVersion = JSON.parse(readFileSync(pkgPath, "utf8")).version || "0.1.0";
+} catch {
+  // Fallback when bundled without backend/package.json adjacent
+}
 const isDemoEnv = process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";
 
 app.get("/api/health", (_req, res) => {
@@ -210,13 +226,16 @@ app.all("/api/*", (req, _res, next) => {
 // Global Error Handler
 app.use(globalErrorHandler);
 
-// Expiry Sweeper (Requirement 4: Auto-expire overdue listings every 60 seconds)
-const sweeperInterval = setInterval(() => {
-  sweepExpiredListings().catch((err) => {
-    console.error("[ExpirySweeper] Background sweep failed:", err.message);
-  });
-}, 60000);
-sweeperInterval.unref();
+// Expiry Sweeper (Requirement 4: Auto-expire overdue listings every 60 seconds in long-running mode)
+let sweeperInterval = null;
+if (!process.env.VERCEL && !isTestEnv) {
+  sweeperInterval = setInterval(() => {
+    sweepExpiredListings().catch((err) => {
+      console.error("[ExpirySweeper] Background sweep failed:", err.message);
+    });
+  }, 60000);
+  sweeperInterval.unref();
+}
 
 const port = Number(process.env.PORT) || 4000;
 let server;
@@ -252,7 +271,7 @@ if (isMain && !isTestEnv) {
 // Graceful shutdown
 async function gracefulShutdown(signal) {
   console.log(`\nReceived ${signal}. Gracefully shutting down FoodBridge server...`);
-  clearInterval(sweeperInterval);
+  if (sweeperInterval) clearInterval(sweeperInterval);
   if (server) {
     server.close(async () => {
       console.log("HTTP server closed.");

@@ -19,8 +19,11 @@ const INSECURE_AUDIT_KEY_DEFAULTS = new Set([
 export function validateEnvironment(env = process.env, { exitOnFailure = true } = {}) {
   const isProd = env.NODE_ENV === "production";
 
+  if (!env.PORT && (!isProd || env.VERCEL === "1")) {
+    env.PORT = "4000";
+  }
+
   if (!isProd) {
-    if (!env.PORT) env.PORT = "4000";
     if (!env.JWT_SECRET) {
       env.JWT_SECRET = "foodbridge-super-secret-jwt-dev-key-2026-min32chars";
     }

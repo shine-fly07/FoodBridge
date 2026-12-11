@@ -6,9 +6,9 @@ const isDemoModeAllowed = process.env.DEMO_MODE === "true" && !isProduction;
 
 export const realPool = new pg.Pool({
   connectionString: process.env.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/foodbridge",
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
+  max: process.env.VERCEL ? 5 : 20,
+  idleTimeoutMillis: process.env.VERCEL ? 10000 : 30000,
+  connectionTimeoutMillis: process.env.VERCEL ? 15000 : 5000,
 });
 
 let isPostgresConnected = false;

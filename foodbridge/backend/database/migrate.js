@@ -12,7 +12,7 @@ export async function runMigrations() {
   console.log("Starting FoodBridge database migrations...");
   console.log(`Target: ${databaseUrl.replace(/:[^:@]+@/, ":****@")}`);
 
-  const pool = new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 5000 });
+  const pool = new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 15000 });
 
   let client;
   try {
