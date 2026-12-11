@@ -10,13 +10,16 @@ import {
   adaptAuditSummary,
 } from "../src/services/adapters.js";
 import {
-  DEMO_OFFLINE_TOKEN,
-  AUTH_STORAGE_KEYS,
+  getMemoryToken,
+  setMemoryToken,
+  clearMemoryToken,
+  LEGACY_AUTH_STORAGE_KEYS,
+  AUTH_SYNC_STORAGE_KEY,
   parseJwtPayload,
   isTokenExpired,
-  readStoredSession,
-  persistSessionStorage,
-  clearSessionStorage,
+  shouldRefreshToken,
+  clearLegacyAuthStorage,
+  broadcastAuthEvent,
 } from "../src/services/authSession.js";
 
 function createMemoryStorage(initial = {}) {
@@ -176,65 +179,68 @@ describe("FoodBridge Frontend Adapters", () => {
   });
 });
 
-describe("AuthSession JWT Handling", () => {
-  it("parses valid JWT payloads and detects expiration", () => {
-    const futureExp = Math.floor(Date.now() / 1000) + 3600;
-    const pastExp = Math.floor(Date.now() / 1000) - 60;
+describe("AuthSession In-Memory JWT & Cross-Tab Sync", () => {
+  it("parses valid JWT payloads, detects expiration, and flags proactive refresh window", () => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const validToken = makeFakeJwt({ sub: "7", role: "volunteer", exp: nowSec + 900 });
+    const expiringSoonToken = makeFakeJwt({ sub: "7", role: "volunteer", exp: nowSec + 30 });
+    const expiredToken = makeFakeJwt({ sub: "7", role: "volunteer", exp: nowSec - 60 });
 
-    const validToken = makeFakeJwt({ id: 7, role: "volunteer", exp: futureExp });
-    const expiredToken = makeFakeJwt({ id: 7, role: "volunteer", exp: pastExp });
-
-    assert.equal(parseJwtPayload(validToken).id, 7);
+    assert.equal(parseJwtPayload(validToken).sub, "7");
     assert.equal(isTokenExpired(validToken), false);
+    assert.equal(shouldRefreshToken(validToken), false);
+
+    assert.equal(isTokenExpired(expiringSoonToken), false);
+    assert.equal(shouldRefreshToken(expiringSoonToken), true);
+
     assert.equal(isTokenExpired(expiredToken), true);
+    assert.equal(shouldRefreshToken(expiredToken), true);
     assert.equal(isTokenExpired("not-a-jwt"), true);
-    assert.equal(isTokenExpired(DEMO_OFFLINE_TOKEN), false);
+    assert.equal(isTokenExpired("demo-offline-token"), true);
   });
 
-  it("does not fabricate a logged-in user when no token is stored", () => {
-    const storage = createMemoryStorage({
-      [AUTH_STORAGE_KEYS.user]: JSON.stringify({ id: 1, name: "Orphan", role: "donor" }),
-      [AUTH_STORAGE_KEYS.userId]: "1",
-    });
+  it("holds access tokens strictly in memory and wipes legacy persisted keys", () => {
+    clearMemoryToken();
+    assert.equal(getMemoryToken(), null);
 
-    const session = readStoredSession(storage);
-    assert.equal(session.user, null);
-    assert.equal(session.token, null);
-    assert.equal(storage.getItem(AUTH_STORAGE_KEYS.user), null);
+    const token = makeFakeJwt({ sub: "1", role: "donor", exp: Math.floor(Date.now() / 1000) + 900 });
+    setMemoryToken(token);
+    assert.equal(getMemoryToken(), token);
+
+    clearMemoryToken();
+    assert.equal(getMemoryToken(), null);
+
+    const dirtyStorage = createMemoryStorage({
+      fb_token: "stale",
+      fb_user: JSON.stringify({ id: 1 }),
+      fb_user_id: "1",
+      fb_user_role: "ngo",
+      fb_theme: "dark",
+    });
+    clearLegacyAuthStorage(dirtyStorage);
+    for (const k of LEGACY_AUTH_STORAGE_KEYS) {
+      assert.equal(dirtyStorage.getItem(k), null);
+    }
+    assert.equal(dirtyStorage.getItem("fb_theme"), "dark");
   });
 
-  it("clears expired JWTs on restore and restores valid JWT sessions", () => {
-    const expiredToken = makeFakeJwt({
-      id: 2,
-      role: "volunteer",
-      exp: Math.floor(Date.now() / 1000) - 10,
+  it("broadcasts non-secret LOGIN and LOGOUT sync signals across tabs", () => {
+    const storage = createMemoryStorage();
+    const posted = [];
+    broadcastAuthEvent("LOGOUT", {
+      storage,
+      channelFactory: () => ({
+        postMessage: (msg) => posted.push(msg),
+        close: () => {},
+      }),
     });
-    const expiredStorage = createMemoryStorage({
-      [AUTH_STORAGE_KEYS.token]: expiredToken,
-      [AUTH_STORAGE_KEYS.user]: JSON.stringify({ id: 2, role: "volunteer", name: "Alex" }),
-    });
 
-    const expiredSession = readStoredSession(expiredStorage);
-    assert.equal(expiredSession.user, null);
-    assert.equal(expiredSession.token, null);
-    assert.equal(expiredStorage.getItem(AUTH_STORAGE_KEYS.token), null);
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0].type, "LOGOUT");
+    assert.equal(posted[0].token, undefined);
 
-    const validToken = makeFakeJwt({
-      id: 3,
-      role: "ngo",
-      name: "Hope Staff",
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    });
-    const validStorage = createMemoryStorage();
-    persistSessionStorage(validStorage, { id: 3, role: "ngo", name: "Hope Staff" }, validToken);
-
-    const restored = readStoredSession(validStorage);
-    assert.equal(restored.token, validToken);
-    assert.equal(restored.user.id, 3);
-    assert.equal(restored.role, "ngo");
-
-    clearSessionStorage(validStorage);
-    assert.equal(validStorage.getItem(AUTH_STORAGE_KEYS.token), null);
-    assert.equal(validStorage.getItem(AUTH_STORAGE_KEYS.user), null);
+    const synced = JSON.parse(storage.getItem(AUTH_SYNC_STORAGE_KEY));
+    assert.equal(synced.type, "LOGOUT");
+    assert.equal(synced.token, undefined);
   });
 });

@@ -99,7 +99,10 @@ app.use(
 app.use(express.json({ limit: "256kb" }));
 
 // Rate limiting (strict brute-force ceiling on auth endpoints)
-const isTestEnv = process.env.NODE_ENV === "test" || process.argv.some((a) => a.includes("--test"));
+const isTestEnv =
+  process.env.NODE_ENV === "test" ||
+  Boolean(process.env.NODE_TEST_CONTEXT) ||
+  process.argv.some((a) => a.includes("--test"));
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

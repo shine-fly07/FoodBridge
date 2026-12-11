@@ -142,11 +142,32 @@ describe("Landing upgrade routes, empty-state, and SDG wording contracts", () =>
     const landingSource = fs.readFileSync(path.join(WEB_PORTAL_SRC, "views/LandingView.jsx"), "utf8");
 
     assert.match(navbarSource, /activeListingsCount > 0/);
-    assert.match(navbarSource, /!isLanding &&/);
+    assert.doesNotMatch(navbarSource, /Active role/);
+    assert.doesNotMatch(navbarSource, /onSelectRole/);
     assert.match(landingSource, /No active surplus listings right now\./);
     assert.match(landingSource, /Post a surplus batch/);
     assert.doesNotMatch(landingSource, /Active role/);
     assert.doesNotMatch(landingSource, /Switch account/);
+  });
+
+  it("removes offline mock auth and role switchers across frontend auth and views", () => {
+    const files = [
+      path.join(WEB_PORTAL_SRC, "services/authSession.js"),
+      path.join(WEB_PORTAL_SRC, "services/api.js"),
+      path.join(WEB_PORTAL_SRC, "context/AuthContext.jsx"),
+      path.join(WEB_PORTAL_SRC, "components/AuthModal.jsx"),
+      path.join(WEB_PORTAL_SRC, "views/DonateView.jsx"),
+      path.join(WEB_PORTAL_SRC, "views/CourierView.jsx"),
+      path.join(WEB_PORTAL_SRC, "views/NgoView.jsx"),
+      path.join(WEB_PORTAL_SRC, "views/landing/LightYourLantern.jsx"),
+    ];
+    for (const filePath of files) {
+      const content = fs.readFileSync(filePath, "utf8");
+      assert.doesNotMatch(content, /DEMO_OFFLINE_TOKEN|demo-offline-token|SEED_USERS|setActiveRole|Switch account/);
+    }
+    const authModal = fs.readFileSync(path.join(WEB_PORTAL_SRC, "components/AuthModal.jsx"), "utf8");
+    assert.match(authModal, /isDemoBackend && !import\.meta\.env\.PROD|isDemoBackend/);
+    assert.match(authModal, /autoComplete="current-password"|isRegisterMode \? "new-password" : "current-password"/);
   });
 
   it("uses unified 'Zero Hunger | Responsible Consumption' wording with zero UN SDG leftovers", () => {
