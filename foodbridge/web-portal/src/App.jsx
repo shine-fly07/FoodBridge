@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, X } from "lucide-react";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
@@ -8,7 +8,6 @@ import { ToastProvider, useToast } from "./components/ui/Toast";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { useListings } from "./hooks/useListings";
-import { subscribeDemoMode, checkBackendHealth } from "./services/api";
 import { Loader } from "./components/ui/Loader";
 
 import { LandingView } from "./views/LandingView";
@@ -48,9 +47,31 @@ function ScrollHandler() {
   return null;
 }
 
+const ROLE_HUB_PATHS = {
+  donor: "/donate",
+  volunteer: "/courier",
+  ngo: "/ngo",
+};
+
+const ROLE_DISPLAY_NAMES = {
+  donor: "Food donor",
+  volunteer: "Volunteer courier",
+  ngo: "NGO / shelter",
+};
+
 function MainAppContent() {
   const location = useLocation();
-  const { currentUser, isAuthenticated, activeRole, setActiveRole, authModalOpen, authModalOptions, openAuthModal, closeAuthModal, logout } = useAuth();
+  const navigate = useNavigate();
+  const {
+    currentUser,
+    isAuthenticated,
+    apiReachable,
+    authModalOpen,
+    authModalOptions,
+    openAuthModal,
+    closeAuthModal,
+    logout,
+  } = useAuth();
   const {
     listings,
     loading: listingsLoading,
@@ -70,9 +91,9 @@ function MainAppContent() {
   } = useListings();
   const toast = useToast();
 
-  const [apiUnreachable, setApiUnreachable] = useState(false);
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const [heroState, setHeroState] = useState({ inView: location.pathname === "/", isNight: false });
+  const apiUnreachable = apiReachable === false;
 
   const handleHeroStateChange = useCallback((next) => {
     setHeroState((prev) =>
@@ -83,26 +104,32 @@ function MainAppContent() {
   const dataRoutes = new Set(["/", "/donate", "/courier", "/ngo", "/impact", "/recognition"]);
   const needsData = dataRoutes.has(location.pathname);
 
-  useEffect(() => {
-    checkBackendHealth().then((info) => {
-      setApiUnreachable(!info);
-    });
-    return subscribeDemoMode((active) => {
-      if (active) setApiUnreachable(true);
-    });
-  }, []);
+  const openSignInWithRedirect = useCallback(
+    (extra = {}) => {
+      openAuthModal({
+        onSignupRedirect: (user) => {
+          const dest = ROLE_HUB_PATHS[user?.role];
+          if (dest) navigate(dest);
+        },
+        ...extra,
+      });
+    },
+    [openAuthModal, navigate]
+  );
 
   const executeProtectedAction = async (requiredRole, actionFn) => {
-    if (!isAuthenticated || !currentUser || (requiredRole && currentUser.role !== requiredRole)) {
-      const roleLabel = requiredRole === "volunteer" ? "Volunteer" : requiredRole === "ngo" ? "NGO" : "Donor";
+    const roleLabel = ROLE_DISPLAY_NAMES[requiredRole] || "verified partner";
+
+    if (!isAuthenticated || !currentUser) {
       toast.info(`Sign in with a ${roleLabel} account to continue.`);
       return new Promise((resolve, reject) => {
         openAuthModal({
-          role: requiredRole || activeRole || "donor",
-          tab: "quick",
+          role: requiredRole || "donor",
+          message: `Sign in with a ${roleLabel} account to complete this action.`,
           onLoginSuccess: async (loggedInUser) => {
             if (requiredRole && loggedInUser?.role !== requiredRole) {
-              toast.error(`This action requires a ${roleLabel} account.`);
+              const actualLabel = ROLE_DISPLAY_NAMES[loggedInUser?.role] || loggedInUser?.role;
+              toast.error(`This action requires a ${roleLabel} account (signed in as ${actualLabel}).`);
               reject(new Error(`Requires ${requiredRole} role`));
               return;
             }
@@ -117,6 +144,14 @@ function MainAppContent() {
         });
       });
     }
+
+    if (requiredRole && currentUser.role !== requiredRole) {
+      const actualLabel = ROLE_DISPLAY_NAMES[currentUser.role] || currentUser.role;
+      const err = new Error(`This action requires a ${roleLabel} account (signed in as ${actualLabel}).`);
+      toast.error(err.message);
+      throw err;
+    }
+
     return actionFn();
   };
 
@@ -142,9 +177,7 @@ function MainAppContent() {
 
       <Navbar
         currentUser={currentUser}
-        activeRole={activeRole}
-        onSelectRole={setActiveRole}
-        onOpenAuth={openAuthModal}
+        onOpenAuth={openSignInWithRedirect}
         onLogout={logout}
         onRefresh={refresh}
         activeListingsCount={availableListings.length}

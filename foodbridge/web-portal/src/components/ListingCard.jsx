@@ -375,7 +375,7 @@ export function ListingCard({
           </div>
         )}
 
-        {activeRole === "donor" && isAvailable && (
+        {activeRole === "donor" && isAvailable && currentUser && (listing.donor?.id === currentUser.id || listing.donor_id === currentUser.id) && (
           <div className="flex items-center justify-between gap-2 pt-1">
             <span className="text-xs text-[var(--text-secondary)]">Awaiting courier or NGO claim</span>
             <Button
