@@ -1,18 +1,17 @@
 import React, { useState } from "react";
-import { Clock } from "lucide-react";
+import { AlertCircle, Clock } from "lucide-react";
 import { DonorForm } from "../components/DonorForm";
 import { ListingCard } from "../components/ListingCard";
 import { EmptyState } from "../components/ui/EmptyState";
-import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { DeliveryMapModal } from "../components/map/DeliveryMapModal";
 import { useAuth } from "../context/AuthContext";
 
 export function DonateView({ listings, loading = false, onPostListing, onAction }) {
-  const { currentUser, activeRole, setActiveRole } = useAuth();
+  const { currentUser } = useAuth();
   const [mapListing, setMapListing] = useState(null);
 
-  const isDonor = activeRole === "donor";
+  const isRoleMismatch = Boolean(currentUser && currentUser.role !== "donor");
 
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -28,18 +27,19 @@ export function DonateView({ listings, loading = false, onPostListing, onAction 
             Publish surplus portions before kitchen closing so volunteer couriers and shelters can coordinate timely pickup.
           </p>
         </div>
-
-        {!isDonor && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setActiveRole("donor")}
-            className="self-start sm:self-auto"
-          >
-            Switch to donor view
-          </Button>
-        )}
       </div>
+
+      {isRoleMismatch && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 px-4 py-3 rounded-[8px] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-xs text-[var(--status-warning-text)]"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            Signed in as <strong>{currentUser.name}</strong> ({currentUser.role}). Posting or cancelling food batches requires a food donor account.
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-5 space-y-6">
@@ -94,7 +94,7 @@ export function DonateView({ listings, loading = false, onPostListing, onAction 
                 <ListingCard
                   key={item.id}
                   listing={item}
-                  activeRole="donor"
+                  activeRole={currentUser ? currentUser.role : "donor"}
                   currentUser={currentUser}
                   onAction={onAction}
                   onOpenMap={setMapListing}

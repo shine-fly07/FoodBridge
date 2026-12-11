@@ -36,37 +36,37 @@ export async function checkDbConnection() {
 }
 
 // In-Memory fallback store for offline development when DEMO_MODE=true
-const defaultPasswordHash = bcrypt.hashSync("password123", 10);
+const defaultPasswordHash = bcrypt.hashSync("password123", 12);
 
 const memoryStore = {
   users: [
     {
       id: 1,
-      name: "Campus Canteen Manager",
+      name: "Campus Canteen Manager (Demo)",
       email: "donor@foodbridge.org",
       password_hash: defaultPasswordHash,
       role: "donor",
-      org: "Green Valley Dining Hall",
+      org: "Green Valley Dining Hall [DEMO ONLY]",
       phone: "+91 98765 43210",
       created_at: new Date(),
     },
     {
       id: 2,
-      name: "Courier Alex",
+      name: "Courier Alex (Demo)",
       email: "volunteer@foodbridge.org",
       password_hash: defaultPasswordHash,
       role: "volunteer",
-      org: "Swift Rescue Network",
+      org: "Swift Rescue Network [DEMO ONLY]",
       phone: "+91 98765 43211",
       created_at: new Date(),
     },
     {
       id: 3,
-      name: "Hope Shelter Staff",
+      name: "Hope Shelter Staff (Demo)",
       email: "ngo@foodbridge.org",
       password_hash: defaultPasswordHash,
       role: "ngo",
-      org: "Hope Community Shelter",
+      org: "Hope Community Shelter [DEMO ONLY]",
       phone: "+91 98765 43212",
       created_at: new Date(),
     },
@@ -143,6 +143,7 @@ const memoryStore = {
   audits: [],
   scores: [],
   certificates: [],
+  refreshTokens: [],
 };
 
 export const pool = {
@@ -504,6 +505,58 @@ function handleMemoryQuery(text, params = []) {
     const id = String(params[0] ?? "");
     const found = memoryStore.certificates.find((c) => c.id === id);
     return { rows: found ? [found] : [] };
+  }
+
+  // Refresh tokens queries (DEMO_MODE in-memory parity)
+  if (sql.includes("INSERT INTO refresh_tokens")) {
+    const id = memoryStore.refreshTokens.length + 1;
+    const row = {
+      id,
+      user_id: Number(params[0]),
+      family_id: String(params[1]),
+      token_hash: String(params[2]),
+      expires_at: new Date(params[3]),
+      revoked_at: null,
+      replaced_by_id: null,
+      created_at: new Date(),
+    };
+    memoryStore.refreshTokens.push(row);
+    return { rows: [row], rowCount: 1 };
+  }
+
+  if (sql.includes("FROM refresh_tokens")) {
+    const hash = String(params[0] ?? "");
+    const found = memoryStore.refreshTokens.find((rt) => rt.token_hash === hash);
+    return { rows: found ? [found] : [] };
+  }
+
+  if (sql.includes("UPDATE refresh_tokens")) {
+    if (sql.includes("replaced_by_id = $2")) {
+      const targetId = Number(params[0]);
+      const replacedById = Number(params[1]);
+      const item = memoryStore.refreshTokens.find((rt) => rt.id === targetId && !rt.revoked_at);
+      if (!item) return { rows: [], rowCount: 0 };
+      item.revoked_at = new Date();
+      item.replaced_by_id = replacedById;
+      return { rows: [item], rowCount: 1 };
+    }
+    if (sql.includes("WHERE family_id = $1")) {
+      const familyId = String(params[0]);
+      let updated = 0;
+      memoryStore.refreshTokens.forEach((rt) => {
+        if (rt.family_id === familyId && !rt.revoked_at) {
+          rt.revoked_at = new Date();
+          updated += 1;
+        }
+      });
+      return { rows: [], rowCount: updated };
+    }
+  }
+
+  if (sql.includes("DELETE FROM refresh_tokens")) {
+    const before = memoryStore.refreshTokens.length;
+    memoryStore.refreshTokens = memoryStore.refreshTokens.filter((rt) => new Date(rt.expires_at).getTime() > now);
+    return { rows: [], rowCount: before - memoryStore.refreshTokens.length };
   }
 
   // Scores & Players queries

@@ -14,7 +14,7 @@ import { extractFieldErrors } from "../services/adapters";
 import { FIELD_LIMITS } from "../../../shared/fieldLimits";
 
 export function NgoView({ listings, loading = false, onAction }) {
-  const { currentUser, isAuthenticated, activeRole, setActiveRole, openAuthModal } = useAuth();
+  const { currentUser, isAuthenticated, openAuthModal } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState("available");
   const [acceptingListing, setAcceptingListing] = useState(null);
@@ -26,7 +26,7 @@ export function NgoView({ listings, loading = false, onAction }) {
   const [submittingAccept, setSubmittingAccept] = useState(false);
   const [mapListing, setMapListing] = useState(null);
 
-  const isNgo = activeRole === "ngo";
+  const isRoleMismatch = Boolean(currentUser && currentUser.role !== "ngo");
 
   const availableDonations = listings.filter((l) => l.status === "available");
   const incomingBatches = listings.filter((l) =>
@@ -40,18 +40,30 @@ export function NgoView({ listings, loading = false, onAction }) {
 
   const startNgoAccept = (listing) => {
     setDropoffError("");
-    if (!isAuthenticated || currentUser?.role !== "ngo") {
-      toast.info("Sign in with an NGO account to accept this order and assign drop-off.");
+    if (!isAuthenticated || !currentUser) {
+      toast.info("Sign in with an NGO or shelter account to accept this order and assign drop-off.");
       openAuthModal({
         role: "ngo",
-        tab: "quick",
-        onLoginSuccess: () => {
+        message: "Sign in with an NGO or shelter account to accept batches and set a drop-off location.",
+        onLoginSuccess: (loggedInUser) => {
+          if (loggedInUser?.role !== "ngo") {
+            toast.error("Accepting shelter deliveries requires an NGO or shelter account.");
+            return;
+          }
           setAcceptingListing(listing);
-          setDropoffAddress(currentUser?.org || "");
+          setDropoffAddress(loggedInUser?.org || "");
+          setDropoffLatitude("");
+          setDropoffLongitude("");
         },
       });
       return;
     }
+
+    if (currentUser.role !== "ngo") {
+      toast.error("Your account is signed in with another role. Accepting shelter batches requires an NGO or shelter account.");
+      return;
+    }
+
     setAcceptingListing(listing);
     setDropoffAddress(currentUser?.org || "");
     setDropoffLatitude("");
@@ -144,18 +156,19 @@ export function NgoView({ listings, loading = false, onAction }) {
             Accept available batches, set shelter drop-off locations, alert volunteer couriers, and confirm final receipt.
           </p>
         </div>
-
-        {!isNgo && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setActiveRole("ngo")}
-            className="self-start sm:self-auto"
-          >
-            Switch to shelter view
-          </Button>
-        )}
       </div>
+
+      {isRoleMismatch && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 px-4 py-3 rounded-[8px] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-xs text-[var(--status-warning-text)]"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            Signed in as <strong>{currentUser.name}</strong> ({currentUser.role}). Accepting shelter deliveries and confirming final receipt require an NGO or shelter account.
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-4 bg-[var(--surface)] border-[var(--border)]">
@@ -268,7 +281,7 @@ export function NgoView({ listings, loading = false, onAction }) {
             <ListingCard
               key={item.id}
               listing={item}
-              activeRole="ngo"
+              activeRole={currentUser ? currentUser.role : "ngo"}
               currentUser={currentUser}
               onAction={onAction}
               onNgoAccept={startNgoAccept}

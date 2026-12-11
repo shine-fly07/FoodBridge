@@ -49,7 +49,7 @@ export async function issueCertificate(req, res, next) {
     }
 
     const { name, lanternId } = parsed.data;
-    const role = req.user?.role || parsed.data.role || "donor";
+    const role = req.user.role;
     const id = `FB-${lanternId.toUpperCase()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
     const { rows } = await pool.query(

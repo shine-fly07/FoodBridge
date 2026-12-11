@@ -22,10 +22,14 @@ import { Logo } from "./Logo";
 import { useTheme } from "../context/ThemeContext";
 import { HERO_TEXT_COLORS } from "./hero/heroSceneMath";
 
+const ROLE_LABELS = {
+  donor: "Food donor",
+  volunteer: "Volunteer courier",
+  ngo: "Shelter / NGO",
+};
+
 export function Navbar({
   currentUser,
-  activeRole,
-  onSelectRole,
   onOpenAuth,
   onLogout,
   onRefresh,
@@ -87,12 +91,6 @@ export function Navbar({
     { label: "Shelter hub", target: "/ngo", icon: Building2 },
     { label: "Impact and audits", target: "/impact", icon: BarChart3 },
     { label: "Recognition", target: "/recognition", icon: Flame },
-  ];
-
-  const roles = [
-    { key: "donor", label: "Donor or canteen", desc: "Post surplus batches" },
-    { key: "volunteer", label: "Volunteer courier", desc: "Claim and deliver meals" },
-    { key: "ngo", label: "NGO or shelter", desc: "Confirm meal receipt" },
   ];
 
   const controlStyle = overHero
@@ -257,40 +255,12 @@ export function Navbar({
                     })}
                   </div>
 
-                  {!isLanding && (
-                    <div className="mt-2 pt-2 border-t border-[var(--border)] px-2">
-                      <div className="px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-                        Active role
-                      </div>
-                      <div className="space-y-0.5">
-                        {roles.map((r) => (
-                          <button
-                            key={r.key}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              onSelectRole(r.key);
-                              setMenuOpen(false);
-                            }}
-                            className={`w-full text-left px-3 py-1.5 rounded-[8px] text-xs flex flex-col transition-colors cursor-pointer ${
-                              activeRole === r.key
-                                ? "bg-[var(--highlight-tint)] text-[var(--link-and-focus)] font-semibold"
-                                : "text-[var(--text)] hover:bg-[var(--highlight-tint)]"
-                            }`}
-                          >
-                            <span>{r.label}</span>
-                            <span className="text-[11px] text-[var(--text-secondary)] font-normal">{r.desc}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
                   <div className="mt-2 pt-2 border-t border-[var(--border)] px-2">
                     {currentUser ? (
                       <div className="space-y-1">
-                        <div className="px-3 py-1 text-xs text-[var(--text-secondary)] truncate">
-                          Signed in as <strong className="text-[var(--text)]">{currentUser.name}</strong> ({currentUser.role})
+                        <div className="px-3 py-1 text-xs text-[var(--text-secondary)]">
+                          <div className="truncate font-semibold text-[var(--text)]">{currentUser.name}</div>
+                          <div className="text-[11px]">{ROLE_LABELS[currentUser.role] || currentUser.role}</div>
                         </div>
                         <button
                           type="button"

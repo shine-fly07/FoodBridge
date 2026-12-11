@@ -150,7 +150,7 @@ function generateBadgePng({ name, lantern, role }) {
 }
 
 export function LightYourLantern({ listings = [] }) {
-  const { currentUser, isAuthenticated, activeRole, openAuthModal } = useAuth();
+  const { currentUser, isAuthenticated, openAuthModal } = useAuth();
   const toast = useToast();
 
   const [selectedLanternId, setSelectedLanternId] = useState("hope");
@@ -166,37 +166,52 @@ export function LightYourLantern({ listings = [] }) {
   }, [currentUser, participantName]);
 
   const selectedLantern = LANTERNS.find((l) => l.id === selectedLanternId) || LANTERNS[0];
-  const effectiveRole = currentUser?.role || activeRole || "donor";
+  const effectiveRole = currentUser?.role || null;
 
-  const hasDonorActivity = listings.some(
-    (l) => !currentUser || l.donor?.id === currentUser.id || l.donor_id === currentUser.id
+  const hasDonorActivity = Boolean(
+    currentUser && listings.some((l) => l.donor?.id === currentUser.id || l.donor_id === currentUser.id)
   );
-  const hasVolunteerActivity = listings.some(
-    (l) =>
-      (l.status === "delivered" || l.status === "distributed" || l.status === "collected") &&
-      (!currentUser || l.volunteer?.id === currentUser.id || l.volunteer_id === currentUser.id)
+  const hasVolunteerActivity = Boolean(
+    currentUser &&
+      listings.some(
+        (l) =>
+          (l.status === "delivered" || l.status === "distributed" || l.status === "collected") &&
+          (l.volunteer?.id === currentUser.id || l.volunteer_id === currentUser.id)
+      )
   );
-  const hasNgoActivity = listings.some(
-    (l) =>
-      (l.status === "accepted" || l.status === "delivered" || l.status === "distributed") &&
-      (!currentUser || l.ngo?.id === currentUser.id || l.ngo_id === currentUser.id)
+  const hasNgoActivity = Boolean(
+    currentUser &&
+      listings.some(
+        (l) =>
+          (l.status === "accepted" || l.status === "delivered" || l.status === "distributed") &&
+          (l.ngo?.id === currentUser.id || l.ngo_id === currentUser.id)
+      )
   );
 
-  const roleRequirementText =
-    effectiveRole === "volunteer"
-      ? "Requires at least one completed rescue delivery on your volunteer account."
-      : effectiveRole === "ngo"
-      ? "Requires at least one accepted or confirmed order on your shelter account."
-      : "Requires at least one surplus batch posted by your donor account.";
+  const roleRequirementText = !effectiveRole
+    ? "Sign in with your donor, volunteer courier, or shelter account to generate a verified recognition certificate."
+    : effectiveRole === "volunteer"
+    ? "Requires at least one completed rescue delivery on your volunteer account."
+    : effectiveRole === "ngo"
+    ? "Requires at least one accepted or confirmed order on your shelter account."
+    : "Requires at least one surplus batch posted by your donor account.";
 
   const roleLoginLabel =
-    effectiveRole === "volunteer" ? "Delivery partner" : effectiveRole === "ngo" ? "NGO or shelter" : "Food donor";
+    effectiveRole === "volunteer"
+      ? "Volunteer courier"
+      : effectiveRole === "ngo"
+      ? "NGO or shelter"
+      : effectiveRole === "donor"
+      ? "Food donor"
+      : "Not signed in";
 
   const handleLightLantern = async (e) => {
     e.preventDefault();
     if (!isAuthenticated || !currentUser) {
       toast.info("Sign in with a verified Donor, Volunteer, or NGO account to generate a certificate.");
-      openAuthModal({ role: effectiveRole, tab: "quick" });
+      openAuthModal({
+        message: "Sign in to verify your rescue activity and claim a recognition certificate.",
+      });
       return;
     }
 
@@ -310,16 +325,27 @@ export function LightYourLantern({ listings = [] }) {
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
                 <div className="text-xs text-[var(--text-secondary)] flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-[var(--link-and-focus)]" aria-hidden="true" />
-                  <span>Active role:</span>
-                  <strong className="text-[var(--text)]">{roleLoginLabel}</strong>
+                  {isAuthenticated && currentUser ? (
+                    <span>
+                      Signed in as <strong className="text-[var(--text)]">{currentUser.name}</strong> ({roleLoginLabel})
+                    </span>
+                  ) : (
+                    <span>Status: <strong className="text-[var(--text)]">{roleLoginLabel}</strong></span>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal({ role: effectiveRole, tab: "quick" })}
-                  className="px-3 py-1 rounded-[8px] bg-[var(--surface)] border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--highlight-tint)] transition-colors cursor-pointer"
-                >
-                  {isAuthenticated ? `Switch account (${currentUser?.name})` : "Sign in"}
-                </button>
+                {!isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openAuthModal({
+                        message: "Sign in to verify your rescue activity and claim a recognition certificate.",
+                      })
+                    }
+                    className="px-3 py-1 rounded-[8px] bg-[var(--surface)] border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--highlight-tint)] transition-colors cursor-pointer"
+                  >
+                    Sign in
+                  </button>
+                )}
               </div>
 
               <p className="text-xs text-[var(--text-secondary)]">{roleRequirementText}</p>

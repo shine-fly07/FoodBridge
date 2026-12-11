@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Truck } from "lucide-react";
+import { AlertCircle, Truck } from "lucide-react";
 import { ListingCard } from "../components/ListingCard";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Button } from "../components/ui/Button";
@@ -8,11 +8,11 @@ import { DeliveryMapModal } from "../components/map/DeliveryMapModal";
 import { useAuth } from "../context/AuthContext";
 
 export function CourierView({ listings, loading = false, onAction }) {
-  const { currentUser, activeRole, setActiveRole } = useAuth();
+  const { currentUser } = useAuth();
   const [filter, setFilter] = useState("available");
   const [mapListing, setMapListing] = useState(null);
 
-  const isVolunteer = activeRole === "volunteer";
+  const isRoleMismatch = Boolean(currentUser && currentUser.role !== "volunteer");
 
   const availableListings = listings.filter(
     (l) => l.status === "available" || (l.status === "accepted" && !l.volunteer?.id)
@@ -47,18 +47,19 @@ export function CourierView({ listings, loading = false, onAction }) {
             Claim nearby surplus pickups, log collection at the kitchen dock, and complete shelter drop-off.
           </p>
         </div>
-
-        {!isVolunteer && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setActiveRole("volunteer")}
-            className="self-start sm:self-auto"
-          >
-            Switch to courier view
-          </Button>
-        )}
       </div>
+
+      {isRoleMismatch && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 px-4 py-3 rounded-[8px] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-xs text-[var(--status-warning-text)]"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            Signed in as <strong>{currentUser.name}</strong> ({currentUser.role}). Claiming pickups and updating route milestones require a volunteer courier account.
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Card className="p-4 bg-[var(--surface)] border-[var(--border)]">
@@ -175,7 +176,7 @@ export function CourierView({ listings, loading = false, onAction }) {
             <ListingCard
               key={item.id}
               listing={item}
-              activeRole="volunteer"
+              activeRole={currentUser ? currentUser.role : "volunteer"}
               currentUser={currentUser}
               onAction={onAction}
               onOpenMap={setMapListing}

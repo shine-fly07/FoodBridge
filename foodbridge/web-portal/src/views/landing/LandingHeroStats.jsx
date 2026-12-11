@@ -4,7 +4,7 @@ import {
   fetchImpactSummary,
   fetchPartners,
   checkBackendHealth,
-  subscribeDemoMode,
+  subscribeApiStatus,
 } from "../../services/api";
 import { toFiniteNumber } from "../../services/adapters";
 import { calculateWasteKg } from "../../constants/impact";
@@ -79,8 +79,8 @@ export function LandingHeroStats({ totalDivertedMeals = 0 }) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = subscribeDemoMode((active) => {
-      if (active) setIsDemo(true);
+    const unsubscribe = subscribeApiStatus(({ reachable, mode }) => {
+      setIsDemo(reachable === true && mode === "demo");
     });
 
     let isMounted = true;

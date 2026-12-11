@@ -63,11 +63,11 @@ FoodBridge/
 │   │   │   ├── services/         # api.js, adapters.js, authSession.js
 │   │   │   ├── styles/           # tokens.css
 │   │   │   └── views/            # LandingView, DonateView, CourierView, NgoView, ImpactView, NotFoundView
-│   │   ├── test/                 # Frontend unit tests (adapters & auth session)
-│   │   └── vercel.json           # SPA rewrite rules
+│   │   ├── test/                 # Frontend unit tests (adapters, in-memory auth, hero scroll)
+│   │   └── vercel.json           # Same-origin /api rewrite & SPA rewrite rules
 │   ├── backend/                  # Express API (Render / Railway root directory)
 │   │   ├── database/
-│   │   │   ├── migrations/       # 001_baseline.sql .. 004_address_limits_and_short_labels.sql
+│   │   │   ├── migrations/       # 001_baseline.sql .. 005_refresh_tokens.sql
 │   │   │   ├── migrate.js        # Schema migration runner
 │   │   │   ├── schema.sql        # Canonical PostgreSQL schema
 │   │   │   └── seed.js           # Development-only demo seed script

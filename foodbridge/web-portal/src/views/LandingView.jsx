@@ -58,7 +58,7 @@ export function LandingView({
   onAction = () => {},
   onHeroStateChange = () => {},
 }) {
-  const { currentUser, activeRole, openAuthModal } = useAuth();
+  const { currentUser, openAuthModal } = useAuth();
   const toast = useToast();
 
   const wrapperRef = useRef(null);
@@ -253,8 +253,12 @@ export function LandingView({
       toast.info("Sign in with a volunteer courier account to claim this pickup.");
       openAuthModal({
         role: "volunteer",
-        tab: "quick",
-        onLoginSuccess: async () => {
+        message: "Sign in with a volunteer courier account to claim this pickup.",
+        onLoginSuccess: async (loggedInUser) => {
+          if (loggedInUser?.role !== "volunteer") {
+            toast.error("Claiming pickups requires a volunteer courier account.");
+            return;
+          }
           try {
             await onAction(listingId, "claim");
             toast.success("Pickup claimed. Open the courier board to track progress.");
@@ -266,20 +270,8 @@ export function LandingView({
       return;
     }
 
-    if (currentUser.role !== "volunteer" && activeRole !== "volunteer") {
-      toast.error("Switch to a volunteer courier account to claim pickups.");
-      openAuthModal({
-        role: "volunteer",
-        tab: "quick",
-        onLoginSuccess: async () => {
-          try {
-            await onAction(listingId, "claim");
-            toast.success("Pickup claimed. Open the courier board to track progress.");
-          } catch (err) {
-            toast.error(err.message || "Could not claim this batch.");
-          }
-        },
-      });
+    if (currentUser.role !== "volunteer") {
+      toast.error("Your account is signed in as a partner or shelter. Claiming pickups requires a volunteer courier account.");
       return;
     }
 

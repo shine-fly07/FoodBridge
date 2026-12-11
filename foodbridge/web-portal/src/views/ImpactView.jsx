@@ -9,7 +9,7 @@ import {
   fetchMonthlyImpact,
   fetchAuditSummary,
   checkBackendHealth,
-  subscribeDemoMode,
+  subscribeApiStatus,
 } from "../services/api";
 import { adaptMonthlyRow, toFiniteNumber } from "../services/adapters";
 import { calculateWasteKg, calculateCo2eKg, IMPACT_FOOTNOTE } from "../constants/impact";
@@ -23,8 +23,8 @@ export function ImpactView() {
   const [isDemo, setIsDemo] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = subscribeDemoMode((active) => {
-      if (active) setIsDemo(true);
+    const unsubscribe = subscribeApiStatus(({ reachable, mode }) => {
+      setIsDemo(reachable === true && mode === "demo");
     });
 
     async function loadImpact() {

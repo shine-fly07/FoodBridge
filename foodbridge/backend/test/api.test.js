@@ -707,4 +707,178 @@ describe("FoodBridge Hardened API Test Suite", () => {
     const addrErr = emptyAddrRes.body.error.details?.find((d) => d.field === "pickupAddress");
     assert.equal(addrErr?.message, "Enter a pickup address of at least 5 characters.");
   });
+
+  test("19. JWT Hardening: sub/role/iss/15m expiry, no PII, and tampered token rejection", async () => {
+    const [hdrB64, payB64] = donorToken.split(".");
+    const header = JSON.parse(Buffer.from(hdrB64, "base64url").toString("utf8"));
+    const payload = JSON.parse(Buffer.from(payB64, "base64url").toString("utf8"));
+
+    assert.equal(header.alg, "HS256");
+    assert.equal(payload.iss, "foodbridge-api");
+    assert.equal(payload.sub, "1");
+    assert.equal(payload.role, "donor");
+    assert.equal(payload.email, undefined);
+    assert.equal(payload.name, undefined);
+    assert.equal(payload.org, undefined);
+    assert.ok(typeof payload.iat === "number" && typeof payload.exp === "number");
+    assert.ok(payload.exp - payload.iat <= 905 && payload.exp - payload.iat >= 895);
+
+    const tampered = `${donorToken.slice(0, -4)}zzzz`;
+    const tamperedRes = await request(app).get("/api/users/me").set("Authorization", `Bearer ${tampered}`);
+    assert.equal(tamperedRes.status, 401);
+    assert.equal(tamperedRes.body.error.code, "INVALID_TOKEN");
+
+    const malformedRes = await request(app).get("/api/users/me").set("Authorization", "Bearer not-a-jwt");
+    assert.equal(malformedRes.status, 401);
+    assert.equal(malformedRes.body.error.code, "INVALID_TOKEN");
+  });
+
+  test("20. Email Normalization, Zod Validation Wiring, and Safe Generic Auth Errors", async () => {
+    // Malformed signup is caught cleanly by wired signupSchema (422)
+    const shortPw = await request(app).post("/api/users/signup").send({
+      name: "Test Chef",
+      email: "bad-email",
+      password: "123",
+      role: "donor",
+    });
+    assert.equal(shortPw.status, 422);
+    assert.equal(shortPw.body.error.code, "VALIDATION_ERROR");
+
+    const rawEmail = `  Mixed.User_${Date.now()}@FoodBridge.ORG  `;
+    const normalized = rawEmail.trim().toLowerCase();
+    const signup = await request(app).post("/api/users/signup").send({
+      name: "Normalized Donor",
+      email: rawEmail,
+      password: "StrongPassword123",
+      role: "volunteer",
+    });
+    assert.equal(signup.status, 201);
+    assert.equal(signup.body.user.email, normalized);
+    assert.equal(signup.body.user.role, "volunteer");
+
+    // Login with trimmed/uppercased email succeeds cleanly
+    const login = await request(app).post("/api/users/login").send({
+      email: `  ${normalized.toUpperCase()} `,
+      password: "StrongPassword123",
+    });
+    assert.equal(login.status, 200);
+    assert.equal(login.body.user.email, normalized);
+
+    // Unknown email and wrong password return identical safe generic errors
+    const unknownRes = await request(app).post("/api/users/login").send({
+      email: "nobody_registered_here@foodbridge.org",
+      password: "AnyPassword123",
+    });
+    const wrongPwRes = await request(app).post("/api/users/login").send({
+      email: normalized,
+      password: "WrongPassword999",
+    });
+    assert.equal(unknownRes.status, 401);
+    assert.equal(wrongPwRes.status, 401);
+    assert.equal(unknownRes.body.error.message, "Invalid email or password.");
+    assert.equal(wrongPwRes.body.error.message, "Invalid email or password.");
+  });
+
+  test("21. Rotating Refresh Cookie, CSRF Guard, Reuse Detection, and Logout Revocation", async () => {
+    const email = `refresh_test_${Date.now()}@foodbridge.org`;
+    const signupRes = await request(app).post("/api/users/signup").send({
+      name: "Refresh Flow User",
+      email,
+      password: "StrongPassword123",
+      role: "ngo",
+      org: "Community Kitchen Hub",
+    });
+    assert.equal(signupRes.status, 201);
+    const setCookies1 = signupRes.headers["set-cookie"] || [];
+    const cookie1Line = setCookies1.find((c) => c.startsWith("fb_refresh="));
+    assert.ok(cookie1Line, "Expected httpOnly fb_refresh cookie");
+    assert.match(cookie1Line, /HttpOnly/i);
+    assert.match(cookie1Line, /SameSite=Lax/i);
+    const cookie1 = cookie1Line.split(";")[0];
+
+    // Missing CSRF header rejected
+    const noCsrf = await request(app).post("/api/users/refresh").set("Cookie", cookie1);
+    assert.equal(noCsrf.status, 403);
+    assert.equal(noCsrf.body.error.code, "CSRF_REQUIRED");
+
+    // Foreign Referer rejected by verifyCsrfRequest
+    const badReferer = await request(app)
+      .post("/api/users/refresh")
+      .set("Cookie", cookie1)
+      .set("X-FoodBridge-CSRF", "1")
+      .set("Referer", "https://evil.attacker.example/phish");
+    assert.equal(badReferer.status, 403);
+    assert.equal(badReferer.body.error.code, "CSRF_ORIGIN_MISMATCH");
+
+    // Valid refresh rotates cookie and returns new access token
+    const refreshRes = await request(app)
+      .post("/api/users/refresh")
+      .set("Cookie", cookie1)
+      .set("X-FoodBridge-CSRF", "1");
+    assert.equal(refreshRes.status, 200);
+    assert.ok(refreshRes.body.token);
+    assert.equal(refreshRes.body.user.email, email);
+    const cookie2Line = (refreshRes.headers["set-cookie"] || []).find((c) => c.startsWith("fb_refresh="));
+    assert.ok(cookie2Line);
+    const cookie2 = cookie2Line.split(";")[0];
+    assert.notEqual(cookie2, cookie1);
+
+    // Reusing OLD rotated cookie triggers TOKEN_REUSE and revokes whole family (including cookie2)
+    const reuseRes = await request(app)
+      .post("/api/users/refresh")
+      .set("Cookie", cookie1)
+      .set("X-FoodBridge-CSRF", "1");
+    assert.equal(reuseRes.status, 401);
+    assert.equal(reuseRes.body.error.code, "TOKEN_REUSE");
+
+    const poisonedNextRes = await request(app)
+      .post("/api/users/refresh")
+      .set("Cookie", cookie2)
+      .set("X-FoodBridge-CSRF", "1");
+    assert.equal(poisonedNextRes.status, 401);
+
+    // Fresh login + logout revokes session cleanly
+    const login2 = await request(app).post("/api/users/login").send({ email, password: "StrongPassword123" });
+    assert.equal(login2.status, 200);
+    const freshCookie = (login2.headers["set-cookie"] || []).find((c) => c.startsWith("fb_refresh=")).split(";")[0];
+
+    const logoutRes = await request(app)
+      .post("/api/users/logout")
+      .set("Cookie", freshCookie)
+      .set("X-FoodBridge-CSRF", "1");
+    assert.equal(logoutRes.status, 200);
+    assert.equal(logoutRes.body.ok, true);
+
+    const afterLogout = await request(app)
+      .post("/api/users/refresh")
+      .set("Cookie", freshCookie)
+      .set("X-FoodBridge-CSRF", "1");
+    assert.equal(afterLogout.status, 401);
+  });
+
+  test("22. Repeated Consecutive Logins Work Without 15-Minute 429 Lockout", async () => {
+    const email = `unthrottled_${Date.now()}@foodbridge.org`;
+    await request(app).post("/api/users/signup").send({
+      name: "Repeat Login User",
+      email,
+      password: "StrongPassword123",
+      role: "donor",
+    });
+
+    for (let i = 0; i < 12; i += 1) {
+      const failRes = await request(app).post("/api/users/login").send({
+        email,
+        password: "WrongPassword!",
+      });
+      assert.equal(failRes.status, 401);
+      assert.equal(failRes.body.error.code, "INVALID_CREDENTIALS");
+    }
+
+    const validRes = await request(app).post("/api/users/login").send({
+      email,
+      password: "StrongPassword123",
+    });
+    assert.equal(validRes.status, 200);
+    assert.ok(validRes.body.token);
+  });
 });

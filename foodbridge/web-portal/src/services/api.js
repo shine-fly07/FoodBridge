@@ -1,14 +1,11 @@
 /**
- * FoodBridge Unified API Client & Resilient Fallback Service
- * 
- * Communicates with backend endpoints (/api/listings, /api/impact/monthly, /api/users, etc.)
- * adding the required `x-user-id` header for authenticated role context.
- * 
- * Provides an in-memory/localStorage fallback when the backend is unreachable,
- * alerting components via isDemoMode flag.
+ * FoodBridge Unified API Client
+ *
+ * Uses short-lived in-memory access JWTs paired with an httpOnly rotating refresh cookie.
+ * Performs zero offline/mock authentication fallbacks: when the backend is unavailable,
+ * surfaces explicit API status without fabricating sessions or data.
  */
 
-import { calculateWasteKg, calculateCo2eKg } from "../constants/impact";
 import {
   adaptListing,
   adaptListingsResponse,
@@ -16,504 +13,225 @@ import {
   adaptMonthlyImpact,
   adaptAuditSummary,
 } from "./adapters";
-import { DEMO_OFFLINE_TOKEN, clearSessionStorage } from "./authSession";
-
-let demoModeListeners = new Set();
-let isDemoModeActive = false;
-
-export function subscribeDemoMode(callback) {
-  demoModeListeners.add(callback);
-  callback(isDemoModeActive);
-  return () => demoModeListeners.delete(callback);
-}
-
-function setDemoMode(active) {
-  if (isDemoModeActive !== active) {
-    isDemoModeActive = active;
-    demoModeListeners.forEach((fn) => fn(active));
-  }
-}
-
-export function getIsDemoMode() {
-  return isDemoModeActive;
-}
-
-// Initial Seed Data for local fallback mode
-export const SEED_USERS = {
-  donor: { id: 1, name: "Campus Canteen Manager", role: "donor", org: "Green Valley Dining Hall" },
-  volunteer: { id: 2, name: "Courier Alex", role: "volunteer", org: "Swift Rescue Network" },
-  ngo: { id: 3, name: "Hope Community Shelter", role: "ngo", org: "Hope Shelter Kitchen" },
-};
-
-export const SEED_LISTINGS = [
-  {
-    id: 1,
-    donor_id: 1,
-    donor_name: "Green Valley Dining Hall",
-    donor_org: "Campus Canteen",
-    title: "50 Servings Fresh Veg Curry & Rice",
-    meals: 50,
-    pickup_address: "Student Center Gate 3, Central Campus",
-    notes: "Packed in sanitized hot containers. Ready for immediate pickup.",
-    expires_at: new Date(Date.now() + 140 * 60000).toISOString(), // ~2h 20m (Green)
-    safe_until: new Date(Date.now() + 140 * 60000).toISOString(),
-    status: "available",
-    volunteer_id: null,
-    volunteer_name: null,
-    ngo_id: null,
-    ngo_org: null,
-    created_at: new Date(Date.now() - 15 * 60000).toISOString(),
-  },
-  {
-    id: 2,
-    donor_id: 1,
-    donor_name: "Green Valley Dining Hall",
-    donor_org: "Campus Canteen",
-    title: "35 Packets Fresh Sandwiches & Fruit",
-    meals: 35,
-    pickup_address: "Faculty Club Dining, West Wing",
-    notes: "Vegetarian and vegan options clearly labeled.",
-    expires_at: new Date(Date.now() + 75 * 60000).toISOString(), // ~1h 15m (Yellow)
-    safe_until: new Date(Date.now() + 75 * 60000).toISOString(),
-    status: "available",
-    volunteer_id: null,
-    volunteer_name: null,
-    ngo_id: null,
-    ngo_org: null,
-    created_at: new Date(Date.now() - 30 * 60000).toISOString(),
-  },
-  {
-    id: 3,
-    donor_id: 1,
-    donor_name: "Green Valley Dining Hall",
-    donor_org: "Campus Canteen",
-    title: "20 Servings Bakery Rolls & Muffins",
-    meals: 20,
-    pickup_address: "Bakery Hub, North Gate Entrance",
-    notes: "Freshly baked this morning.",
-    expires_at: new Date(Date.now() + 40 * 60000).toISOString(), // ~40m (Red / Urgent)
-    safe_until: new Date(Date.now() + 40 * 60000).toISOString(),
-    status: "available",
-    volunteer_id: null,
-    volunteer_name: null,
-    ngo_id: null,
-    ngo_org: null,
-    created_at: new Date(Date.now() - 45 * 60000).toISOString(),
-  },
-  {
-    id: 4,
-    donor_id: 1,
-    donor_name: "Green Valley Dining Hall",
-    donor_org: "Campus Canteen",
-    title: "40 Portions Pasta & Salad Trays",
-    meals: 40,
-    pickup_address: "Main Kitchen Receiving Dock",
-    notes: "Chilled storage. Van pickup required.",
-    expires_at: new Date(Date.now() + 90 * 60000).toISOString(),
-    safe_until: new Date(Date.now() + 90 * 60000).toISOString(),
-    status: "claimed",
-    volunteer_id: 2,
-    volunteer_name: "Courier Alex",
-    ngo_id: null,
-    ngo_org: null,
-    created_at: new Date(Date.now() - 60 * 60000).toISOString(),
-    claimed_at: new Date(Date.now() - 10 * 60000).toISOString(),
-  },
-  {
-    id: 5,
-    donor_id: 1,
-    donor_name: "Green Valley Dining Hall",
-    donor_org: "Campus Canteen",
-    title: "60 Servings Steamed Rice & Dal",
-    meals: 60,
-    pickup_address: "Hostel 4 Canteen Kitchen",
-    notes: "Delivered to Hope Shelter.",
-    expires_at: new Date(Date.now() - 10 * 60000).toISOString(),
-    safe_until: new Date(Date.now() - 10 * 60000).toISOString(),
-    status: "distributed",
-    volunteer_id: 2,
-    volunteer_name: "Courier Alex",
-    ngo_id: 3,
-    ngo_org: "Hope Community Shelter",
-    created_at: new Date(Date.now() - 180 * 60000).toISOString(),
-    distributed_at: new Date(Date.now() - 20 * 60000).toISOString(),
-  },
-];
-
-function getStoredListings() {
-  try {
-    const raw = localStorage.getItem("fb_mock_listings");
-    if (raw) return JSON.parse(raw);
-  } catch (_e) {}
-  localStorage.setItem("fb_mock_listings", JSON.stringify(SEED_LISTINGS));
-  return SEED_LISTINGS;
-}
-
-function setStoredListings(listings) {
-  try {
-    localStorage.setItem("fb_mock_listings", JSON.stringify(listings));
-  } catch (_e) {}
-}
+import {
+  getMemoryToken,
+  setMemoryToken,
+  clearMemoryToken,
+  shouldRefreshToken,
+} from "./authSession";
 
 const API_BASE = (import.meta?.env?.VITE_API_URL || "").replace(/\/+$/, "");
+const CSRF_HEADER = { "X-FoodBridge-CSRF": "1" };
+const AUTH_NON_RETRY_PATHS = new Set([
+  "/api/users/login",
+  "/api/users/signup",
+  "/api/users",
+  "/api/users/refresh",
+  "/api/users/logout",
+]);
+
+let apiStatus = { reachable: null, mode: null };
+const statusListeners = new Set();
+let inFlightRefresh = null;
+
+function updateApiStatus(next) {
+  if (apiStatus.reachable === next.reachable && apiStatus.mode === next.mode) return;
+  apiStatus = next;
+  statusListeners.forEach((cb) => cb(apiStatus));
+}
+
+export function subscribeApiStatus(callback) {
+  statusListeners.add(callback);
+  callback(apiStatus);
+  return () => statusListeners.delete(callback);
+}
+
+export function getApiStatus() {
+  return apiStatus;
+}
 
 export async function checkBackendHealth() {
   try {
-    const res = await fetch(`${API_BASE}/api/health`);
+    const res = await fetch(`${API_BASE}/api/health`, { credentials: "include" });
     if (res.ok) {
       const data = await res.json().catch(() => ({ ok: true }));
-      setDemoMode(false);
+      const mode = data?.mode === "demo" ? "demo" : "live";
+      updateApiStatus({ reachable: true, mode });
       return data;
     }
-    setDemoMode(false);
+    updateApiStatus({ reachable: false, mode: null });
     return null;
-  } catch (_networkErr) {
-    setDemoMode(true);
+  } catch {
+    updateApiStatus({ reachable: false, mode: null });
     return null;
   }
 }
 
 /**
- * Execute HTTP API requests with fallback to local mock store on connection failure.
+ * Refresh the in-memory access JWT using the httpOnly rotating refresh cookie.
+ * Coalesces concurrent refresh callers into a single HTTP request.
  */
-export async function apiCall(path, { method = "GET", body, userId } = {}) {
-  const currentUserId = userId || localStorage.getItem("fb_user_id") || "1";
-  const token = localStorage.getItem("fb_token");
+export async function refreshAccessToken({ throwOnError = false } = {}) {
+  if (inFlightRefresh) {
+    return inFlightRefresh;
+  }
 
-  try {
-    const headers = {
-      "Content-Type": "application/json",
-    };
-    if (token && token !== DEMO_OFFLINE_TOKEN) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
+  inFlightRefresh = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/users/refresh`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...CSRF_HEADER,
+        },
+      });
 
-    const res = await fetch(`${API_BASE}${path}`, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
-    });
+      const data = await res.json().catch(() => ({}));
+      updateApiStatus({
+        reachable: true,
+        mode: apiStatus.mode || "live",
+      });
 
-    const data = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      const message =
-        typeof data.error === "object"
-          ? data.error?.message || "Operation failed."
-          : data.error || data.message || `Request failed with status ${res.status}`;
-      const err = new Error(message);
-      err.status = res.status;
-      err.code = data.error?.code || data.code;
-      err.details = data.error?.details || data.details;
-      err.data = data;
-
-      // Handle token expiration or unauthorized sessions
-      if (res.status === 401 && (err.code === "TOKEN_EXPIRED" || err.code === "UNAUTHENTICATED" || err.code === "INVALID_TOKEN")) {
-        clearSessionStorage(localStorage);
-        window.dispatchEvent(new CustomEvent("foodbridge:session-expired", { detail: { message } }));
+      if (!res.ok || !data?.token) {
+        clearMemoryToken();
+        if (throwOnError) {
+          const err = new Error(data?.error?.message || "Your session has expired. Please sign in again.");
+          err.status = res.status;
+          err.code = data?.error?.code || "UNAUTHENTICATED";
+          throw err;
+        }
+        return null;
       }
 
-      // Real backend response (4xx/5xx) -> not demo mode
-      setDemoMode(false);
-      throw err;
+      setMemoryToken(data.token);
+      return data;
+    } catch (err) {
+      if (!err.status) {
+        updateApiStatus({ reachable: false, mode: null });
+      }
+      clearMemoryToken();
+      if (throwOnError) throw err;
+      return null;
     }
+  })().finally(() => {
+    inFlightRefresh = null;
+  });
 
-    setDemoMode(false);
-    return data;
-  } catch (err) {
-    // If backend returns an explicit HTTP error status (400, 401, 403, 409, 500), rethrow it!
-    if (err.status) {
-      setDemoMode(false);
-      throw err;
-    }
-
-    // Only for network error (Failed to fetch, connection refused, offline):
-    console.warn(`[FoodBridge API] Backend unreachable at ${path}. Using offline fallback.`);
-    setDemoMode(true);
-    return handleLocalMockApi(path, method, body, currentUserId);
-  }
+  return inFlightRefresh;
 }
 
-function handleLocalMockApi(path, method, body, userId) {
-  let listings = getStoredListings();
+function buildApiError(res, data) {
+  const message =
+    typeof data.error === "object"
+      ? data.error?.message || "Request failed."
+      : data.error || data.message || `Request failed with status ${res.status}.`;
+  const err = new Error(message);
+  err.status = res.status;
+  err.code = data.error?.code || data.code;
+  err.details = data.error?.details || data.details;
+  err.data = data;
+  return err;
+}
 
-  // GET /api/listings
-  if (path.startsWith("/api/listings") && method === "GET") {
-    const now = Date.now();
-    return listings.filter((l) => l.status !== "available" || !l.expires_at || new Date(l.expires_at).getTime() > now);
+/**
+ * Execute HTTP API requests with automatic proactive / single-retry silent refresh on 401.
+ */
+export async function apiCall(path, { method = "GET", body, skipAuthRefresh = false } = {}) {
+  const canRefresh = !skipAuthRefresh && !AUTH_NON_RETRY_PATHS.has(path);
+
+  // Proactively refresh if an access token exists in memory and is near/past expiry
+  const existingToken = getMemoryToken();
+  if (canRefresh && existingToken && shouldRefreshToken(existingToken)) {
+    await refreshAccessToken();
   }
 
-  // POST /api/listings
-  if (path === "/api/listings" && method === "POST") {
-    const safeUntilDate = body.safe_until
-      ? new Date(body.safe_until)
-      : new Date(Date.now() + (Number(body.expiresInMinutes) || 120) * 60000);
-
-    const newListing = {
-      id: Date.now(),
-      donor_id: Number(userId) || 1,
-      donor_name: body.donor_name || "Green Valley Dining Hall",
-      donor_org: body.donor_org || "Campus Canteen",
-      title: body.title,
-      meals: Number(body.meals),
-      pickup_address: body.pickup_address || body.pickupAddress,
-      pickup_latitude: body.pickupLatitude ?? null,
-      pickup_longitude: body.pickupLongitude ?? null,
-      dropoff_address: null,
-      dropoff_latitude: null,
-      dropoff_longitude: null,
-      notes: body.notes || "",
-      expires_at: safeUntilDate.toISOString(),
-      safe_until: safeUntilDate.toISOString(),
-      status: "available",
-      volunteer_id: null,
-      volunteer_name: null,
-      ngo_id: null,
-      ngo_org: null,
-      created_at: new Date().toISOString(),
-    };
-    listings.unshift(newListing);
-    setStoredListings(listings);
-    return newListing;
-  }
-
-  // POST /api/listings/:id/accept-ngo
-  if (path.match(/\/api\/listings\/\d+\/accept-ngo/) && method === "POST") {
-    const id = Number(path.split("/")[3]);
-    const item = listings.find((l) => l.id === id);
-    if (!item) throw new Error("Listing not found");
-    item.status = "accepted";
-    item.ngo_id = Number(userId) || 3;
-    item.ngo_org = body?.ngoOrg || "Hope Community Shelter";
-    item.dropoff_address = body?.dropoffAddress || "Hope Community Shelter";
-    item.dropoff_latitude = body?.dropoffLatitude ?? null;
-    item.dropoff_longitude = body?.dropoffLongitude ?? null;
-    item.accepted_at = new Date().toISOString();
-    setStoredListings(listings);
-    return item;
-  }
-
-  // POST /api/listings/:id/claim
-  if (path.match(/\/api\/listings\/\d+\/claim/) && method === "POST") {
-    const id = Number(path.split("/")[3]);
-    const item = listings.find((l) => l.id === id);
-    if (!item) throw new Error("Listing not found");
-
-    if (item.status !== "available" && item.status !== "accepted") {
-      const conflictErr = new Error("This listing has already been claimed by another courier.");
-      conflictErr.status = 409;
-      throw conflictErr;
+  const executeFetch = async (bearerToken) => {
+    const headers = { "Content-Type": "application/json" };
+    if (path.startsWith("/api/users/")) {
+      Object.assign(headers, CSRF_HEADER);
+    }
+    if (bearerToken) {
+      headers["Authorization"] = `Bearer ${bearerToken}`;
     }
 
-    item.status = "accepted";
-    item.volunteer_id = Number(userId) || 2;
-    item.volunteer_name = "Courier Alex";
-    item.claimed_at = new Date().toISOString();
-    setStoredListings(listings);
-    return item;
+    return fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      credentials: "include",
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  };
+
+  let res;
+  const activeToken = getMemoryToken();
+  try {
+    res = await executeFetch(activeToken);
+  } catch {
+    updateApiStatus({ reachable: false, mode: null });
+    const netErr = new Error("Unable to reach the FoodBridge server. Check your connection and try again.");
+    netErr.code = "NETWORK_ERROR";
+    throw netErr;
   }
 
-  // POST /api/listings/:id/arrive
-  if (path.match(/\/api\/listings\/\d+\/arrive$/) && method === "POST") {
-    const id = Number(path.split("/")[3]);
-    const item = listings.find((l) => l.id === id);
-    if (!item) throw new Error("Listing not found");
-    item.status = "arrived_at_pickup";
-    item.arrived_at_pickup_at = new Date().toISOString();
-    setStoredListings(listings);
-    return item;
+  updateApiStatus({
+    reachable: true,
+    mode: apiStatus.mode || "live",
+  });
+
+  // On 401 for an expired/stale access token during an active session, attempt one shared silent refresh
+  if (res.status === 401 && canRefresh && activeToken) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed?.token) {
+      try {
+        res = await executeFetch(refreshed.token);
+      } catch {
+        updateApiStatus({ reachable: false, mode: null });
+        const netErr = new Error("Unable to reach the FoodBridge server. Check your connection and try again.");
+        netErr.code = "NETWORK_ERROR";
+        throw netErr;
+      }
+    } else {
+      const data = await res.json().catch(() => ({}));
+      const err = buildApiError(res, data);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("foodbridge:session-expired", { detail: { message: err.message } }));
+      }
+      throw err;
+    }
   }
 
-  // POST /api/listings/:id/collect
-  if (path.match(/\/api\/listings\/\d+\/collect/) && method === "POST") {
-    const id = Number(path.split("/")[3]);
-    const item = listings.find((l) => l.id === id);
-    if (!item) throw new Error("Listing not found");
-    item.status = "picked_up";
-    item.collected_at = new Date().toISOString();
-    setStoredListings(listings);
-    return item;
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    const err = buildApiError(res, data);
+    if (res.status === 401 && !AUTH_NON_RETRY_PATHS.has(path) && activeToken) {
+      clearMemoryToken();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("foodbridge:session-expired", { detail: { message: err.message } }));
+      }
+    }
+    throw err;
   }
 
-  // POST /api/listings/:id/start-delivery
-  if (path.match(/\/api\/listings\/\d+\/start-delivery/) && method === "POST") {
-    const id = Number(path.split("/")[3]);
-    const item = listings.find((l) => l.id === id);
-    if (!item) throw new Error("Listing not found");
-    item.status = "out_for_delivery";
-    item.out_for_delivery_at = new Date().toISOString();
-    setStoredListings(listings);
-    return item;
-  }
-
-  // POST /api/listings/:id/arrive-dropoff
-  if (path.match(/\/api\/listings\/\d+\/arrive-dropoff/) && method === "POST") {
-    const id = Number(path.split("/")[3]);
-    const item = listings.find((l) => l.id === id);
-    if (!item) throw new Error("Listing not found");
-    item.status = "arrived_at_dropoff";
-    item.arrived_at_dropoff_at = new Date().toISOString();
-    setStoredListings(listings);
-    return item;
-  }
-
-  // POST /api/listings/:id/deliver
-  if (path.match(/\/api\/listings\/\d+\/deliver/) && method === "POST") {
-    const id = Number(path.split("/")[3]);
-    const item = listings.find((l) => l.id === id);
-    if (!item) throw new Error("Listing not found");
-    item.status = "delivered";
-    item.delivered_at = new Date().toISOString();
-    setStoredListings(listings);
-    return item;
-  }
-
-  // POST /api/listings/:id/distribute
-  if (path.match(/\/api\/listings\/\d+\/distribute/) && method === "POST") {
-    const id = Number(path.split("/")[3]);
-    const item = listings.find((l) => l.id === id);
-    if (!item) throw new Error("Listing not found");
-    item.status = "distributed";
-    item.ngo_id = Number(userId) || 3;
-    item.ngo_org = "Hope Community Shelter";
-    item.distributed_at = new Date().toISOString();
-    setStoredListings(listings);
-    return item;
-  }
-
-  // POST /api/listings/:id/cancel
-  if (path.match(/\/api\/listings\/\d+\/cancel/) && method === "POST") {
-    const id = Number(path.split("/")[3]);
-    const item = listings.find((l) => l.id === id);
-    if (!item) throw new Error("Listing not found");
-    item.status = "cancelled";
-    setStoredListings(listings);
-    return item;
-  }
-
-  // POST /api/users/login
-  if (path === "/api/users/login" && method === "POST") {
-    const roleKey = body?.demoRole || body?.role || "donor";
-    const seed = SEED_USERS[roleKey] || SEED_USERS.donor;
-    return {
-      token: DEMO_OFFLINE_TOKEN,
-      user: {
-        id: seed.id,
-        name: body?.name || seed.name,
-        email: body?.email || `${roleKey}@foodbridge.org`,
-        role: roleKey,
-        org: body?.org || seed.org,
-      },
-    };
-  }
-
-  // POST /api/users or /api/users/signup
-  if ((path === "/api/users" || path === "/api/users/signup") && method === "POST") {
-    return {
-      token: DEMO_OFFLINE_TOKEN,
-      user: {
-        id: Date.now(),
-        name: body?.name || "New Member",
-        email: body?.email || "member@foodbridge.org",
-        role: body?.role || "donor",
-        org: body?.org || "Community Partner",
-      },
-    };
-  }
-
-  // GET /api/users/me
-  if (path === "/api/users/me" && method === "GET") {
-    const matched = Object.values(SEED_USERS).find((u) => String(u.id) === String(userId)) || SEED_USERS.donor;
-    return { user: matched };
-  }
-
-  // GET /api/users
-  if (path === "/api/users" && method === "GET") {
-    return Object.values(SEED_USERS);
-  }
-
-  // POST /api/certificates
-  if (path === "/api/certificates" && method === "POST") {
-    const cert = {
-      id: `FB-${String(body?.lanternId || "hope").toUpperCase()}-${Date.now().toString().slice(-6)}`,
-      name: body?.name || "Community Contributor",
-      lanternId: body?.lanternId || "hope",
-      role: body?.role || "donor",
-      issuedAt: new Date().toISOString(),
-    };
-    try {
-      const existing = JSON.parse(localStorage.getItem("fb_certificates") || "[]");
-      existing.unshift(cert);
-      localStorage.setItem("fb_certificates", JSON.stringify(existing.slice(0, 20)));
-    } catch (_e) {}
-    return { certificate: cert, verified: true };
-  }
-
-  // GET /api/users/partners
-  if (path === "/api/users/partners" || path === "/api/users") {
-    return {
-      data: Object.values(SEED_USERS).map((u) => ({ id: u.id, name: u.name, role: u.role, org: u.org })),
-    };
-  }
-
-  // POST /api/volunteer-alerts
-  if (path === "/api/volunteer-alerts" && method === "POST") {
-    return { ok: true, notified: true, listingId: body?.listingId };
-  }
-
-  // GET /api/impact/monthly or /summary
-  if (path.includes("/api/impact")) {
-    const now = Date.now();
-    const collectedAndDistributed = listings.filter((l) =>
-      ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff", "delivered", "distributed"].includes(l.status)
-    );
-    const totalMeals = collectedAndDistributed.reduce((sum, l) => sum + (l.meals || 0), 0);
-    const availableCount = listings.filter((l) => l.status === "available" && (!l.expires_at || new Date(l.expires_at).getTime() > now)).length;
-    const activeCount = availableCount + listings.filter((l) => l.status === "claimed").length;
-
-    return {
-      available: availableCount,
-      active_listings: activeCount,
-      meals_diverted: totalMeals,
-      meals: totalMeals,
-      waste_kg: calculateWasteKg(totalMeals),
-      co2e_kg: calculateCo2eKg(totalMeals),
-      monthly: [
-        { month: "Aug", meals: 180, waste_kg: 72 },
-        { month: "Sep", meals: 340, waste_kg: 136 },
-        { month: "Oct", meals: 520, waste_kg: 208 },
-        { month: "Nov", meals: totalMeals || 610, waste_kg: Math.round((totalMeals || 610) * 0.4) },
-      ],
-    };
-  }
-
-  // GET /api/audits/summary
-  if (path.includes("/api/audits")) {
-    return {
-      verified_meals: 450,
-      total_kg: 180.0,
-      audits: 12,
-      recent: [
-        { audit_date: "2026-10-04", location: "Central Dining Hall", food_type: "Veg Meals", weight_kg: 40, meals_served: 100 },
-        { audit_date: "2026-10-03", location: "West Canteen", food_type: "Sandwiches", weight_kg: 15, meals_served: 37 },
-      ],
-    };
-  }
-
-  return { ok: true };
+  return data;
 }
 
 /* -------------------------------------------------------------------------- */
-/* High-Level Helper Functions                                                */
+/* High-Level API Helpers                                                     */
 /* -------------------------------------------------------------------------- */
 
 export async function fetchListings() {
-  const res = await apiCall("/api/listings");
+  const res = await apiCall("/api/listings", { skipAuthRefresh: true });
   return adaptListingsResponse(res).listings;
 }
 
-export async function createListing(data, user) {
-  const mins = Number(data.expiresInMinutes) || (data.safe_until ? Math.max(15, Math.min(1440, Math.floor((new Date(data.safe_until) - Date.now()) / 60000))) : 120);
+export async function createListing(data) {
+  const mins =
+    Number(data.expiresInMinutes) ||
+    (data.safe_until
+      ? Math.max(15, Math.min(1440, Math.floor((new Date(data.safe_until) - Date.now()) / 60000)))
+      : 120);
   const payload = {
     title: data.title,
     meals: Number(data.meals),
@@ -526,140 +244,66 @@ export async function createListing(data, user) {
   const created = await apiCall("/api/listings", {
     method: "POST",
     body: payload,
-    userId: user?.id || 1,
   });
   return adaptListing(created);
 }
 
-export async function acceptNgoListing(id, payload, user) {
-  try {
-    const updated = await apiCall(`/api/listings/${id}/accept-ngo`, {
-      method: "POST",
-      body: payload,
-      userId: user?.id || 3,
-    });
-    return adaptListing(updated);
-  } catch (err) {
-    if (err.status === 404) {
-      return adaptListing(handleLocalMockApi(`/api/listings/${id}/accept-ngo`, "POST", payload, user?.id || 3));
-    }
-    throw err;
-  }
-}
-
-export async function claimListing(id, user) {
-  const updated = await apiCall(`/api/listings/${id}/claim`, {
+export async function acceptNgoListing(id, payload) {
+  const updated = await apiCall(`/api/listings/${id}/accept-ngo`, {
     method: "POST",
-    userId: user?.id || 2,
+    body: payload,
   });
   return adaptListing(updated);
 }
 
-export async function arriveListing(id, user) {
-  try {
-    const updated = await apiCall(`/api/listings/${id}/arrive`, {
-      method: "POST",
-      userId: user?.id || 2,
-    });
-    return adaptListing(updated);
-  } catch (err) {
-    if (err.status === 404) {
-      return adaptListing(handleLocalMockApi(`/api/listings/${id}/arrive`, "POST", {}, user?.id || 2));
-    }
-    throw err;
-  }
-}
-
-export async function collectListing(id, user) {
-  const updated = await apiCall(`/api/listings/${id}/collect`, {
-    method: "POST",
-    userId: user?.id || 2,
-  });
+export async function claimListing(id) {
+  const updated = await apiCall(`/api/listings/${id}/claim`, { method: "POST" });
   return adaptListing(updated);
 }
 
-export async function startDeliveryListing(id, user) {
-  try {
-    const updated = await apiCall(`/api/listings/${id}/start-delivery`, {
-      method: "POST",
-      userId: user?.id || 2,
-    });
-    return adaptListing(updated);
-  } catch (err) {
-    if (err.status === 404) {
-      return adaptListing(handleLocalMockApi(`/api/listings/${id}/start-delivery`, "POST", {}, user?.id || 2));
-    }
-    throw err;
-  }
-}
-
-export async function arriveDropoffListing(id, user) {
-  try {
-    const updated = await apiCall(`/api/listings/${id}/arrive-dropoff`, {
-      method: "POST",
-      userId: user?.id || 2,
-    });
-    return adaptListing(updated);
-  } catch (err) {
-    if (err.status === 404) {
-      return adaptListing(handleLocalMockApi(`/api/listings/${id}/arrive-dropoff`, "POST", {}, user?.id || 2));
-    }
-    throw err;
-  }
-}
-
-export async function deliverListing(id, user) {
-  try {
-    const updated = await apiCall(`/api/listings/${id}/deliver`, {
-      method: "POST",
-      userId: user?.id || 2,
-    });
-    return adaptListing(updated);
-  } catch (err) {
-    if (err.status === 404) {
-      return adaptListing(handleLocalMockApi(`/api/listings/${id}/deliver`, "POST", {}, user?.id || 2));
-    }
-    throw err;
-  }
-}
-
-export async function distributeListing(id, user) {
-  const updated = await apiCall(`/api/listings/${id}/distribute`, {
-    method: "POST",
-    userId: user?.id || 3,
-  });
+export async function arriveListing(id) {
+  const updated = await apiCall(`/api/listings/${id}/arrive`, { method: "POST" });
   return adaptListing(updated);
 }
 
-export async function notifyVolunteersForListing(listingId, user) {
-  try {
-    return await apiCall("/api/volunteer-alerts", {
-      method: "POST",
-      body: { listingId },
-      userId: user?.id || 3,
-    });
-  } catch (err) {
-    if (err.status === 404) {
-      return { ok: true, notified: true, listingId };
-    }
-    throw err;
-  }
+export async function collectListing(id) {
+  const updated = await apiCall(`/api/listings/${id}/collect`, { method: "POST" });
+  return adaptListing(updated);
 }
 
-export async function issueLanternCertificate({ name, lanternId, role }) {
-  try {
-    const res = await apiCall("/api/certificates", {
-      method: "POST",
-      body: { name, lanternId, role },
-    });
-    return res?.certificate || res;
-  } catch (err) {
-    if (err.status === 404) {
-      const localRes = handleLocalMockApi("/api/certificates", "POST", { name, lanternId, role }, "1");
-      return localRes.certificate;
-    }
-    throw err;
-  }
+export async function startDeliveryListing(id) {
+  const updated = await apiCall(`/api/listings/${id}/start-delivery`, { method: "POST" });
+  return adaptListing(updated);
+}
+
+export async function arriveDropoffListing(id) {
+  const updated = await apiCall(`/api/listings/${id}/arrive-dropoff`, { method: "POST" });
+  return adaptListing(updated);
+}
+
+export async function deliverListing(id) {
+  const updated = await apiCall(`/api/listings/${id}/deliver`, { method: "POST" });
+  return adaptListing(updated);
+}
+
+export async function distributeListing(id) {
+  const updated = await apiCall(`/api/listings/${id}/distribute`, { method: "POST" });
+  return adaptListing(updated);
+}
+
+export async function notifyVolunteersForListing(listingId) {
+  return apiCall("/api/volunteer-alerts", {
+    method: "POST",
+    body: { listingId },
+  });
+}
+
+export async function issueLanternCertificate({ name, lanternId }) {
+  const res = await apiCall("/api/certificates", {
+    method: "POST",
+    body: { name, lanternId },
+  });
+  return res?.certificate || res;
 }
 
 const geocodeCache = new Map();
@@ -674,7 +318,6 @@ export async function reverseGeocodeCoords(lat, lng) {
     return geocodeCache.get(cacheKey);
   }
 
-  // Enforce >= 1000ms spacing between Nominatim-backed reverse geocode calls
   const elapsed = Date.now() - lastGeocodeRequestAt;
   if (elapsed < 1000) {
     await new Promise((resolve) => setTimeout(resolve, 1000 - elapsed));
@@ -682,7 +325,9 @@ export async function reverseGeocodeCoords(lat, lng) {
   lastGeocodeRequestAt = Date.now();
 
   try {
-    const res = await fetch(`${API_BASE}/api/map/reverse?lat=${encodeURIComponent(numLat)}&lng=${encodeURIComponent(numLng)}`);
+    const res = await fetch(
+      `${API_BASE}/api/map/reverse?lat=${encodeURIComponent(numLat)}&lng=${encodeURIComponent(numLng)}`
+    );
     if (res.ok) {
       const data = await res.json();
       if (data?.address) {
@@ -690,7 +335,9 @@ export async function reverseGeocodeCoords(lat, lng) {
         return data.address;
       }
     }
-  } catch (_e) {}
+  } catch {
+    // Fall back to direct Nominatim below if map proxy route unavailable
+  }
 
   try {
     const nom = await fetch(
@@ -704,16 +351,15 @@ export async function reverseGeocodeCoords(lat, lng) {
         return data.display_name;
       }
     }
-  } catch (_e) {}
+  } catch {
+    // Fall back to coordinates string
+  }
 
   return `${numLat.toFixed(5)}, ${numLng.toFixed(5)}`;
 }
 
-export async function cancelListing(id, user) {
-  const updated = await apiCall(`/api/listings/${id}/cancel`, {
-    method: "POST",
-    userId: user?.id || 1,
-  });
+export async function cancelListing(id) {
+  const updated = await apiCall(`/api/listings/${id}/cancel`, { method: "POST" });
   return adaptListing(updated);
 }
 
@@ -721,6 +367,7 @@ export async function loginUser(credentials) {
   return apiCall("/api/users/login", {
     method: "POST",
     body: credentials,
+    skipAuthRefresh: true,
   });
 }
 
@@ -728,7 +375,19 @@ export async function registerUser(userData) {
   return apiCall("/api/users/signup", {
     method: "POST",
     body: userData,
+    skipAuthRefresh: true,
   });
+}
+
+export async function logoutUser() {
+  try {
+    await apiCall("/api/users/logout", {
+      method: "POST",
+      skipAuthRefresh: true,
+    });
+  } finally {
+    clearMemoryToken();
+  }
 }
 
 export async function fetchCurrentUser() {
@@ -736,21 +395,21 @@ export async function fetchCurrentUser() {
 }
 
 export async function fetchImpactSummary() {
-  const res = await apiCall("/api/impact/summary");
+  const res = await apiCall("/api/impact/summary", { skipAuthRefresh: true });
   return adaptImpactSummary(res);
 }
 
 export async function fetchMonthlyImpact() {
-  const res = await apiCall("/api/impact/monthly");
+  const res = await apiCall("/api/impact/monthly", { skipAuthRefresh: true });
   return adaptMonthlyImpact(res);
 }
 
 export async function fetchAuditSummary() {
-  const res = await apiCall("/api/audits/summary");
+  const res = await apiCall("/api/audits/summary", { skipAuthRefresh: true });
   return adaptAuditSummary(res);
 }
 
 export async function fetchPartners() {
-  const res = await apiCall("/api/users/partners");
+  const res = await apiCall("/api/users/partners", { skipAuthRefresh: true });
   return Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
 }
