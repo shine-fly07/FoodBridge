@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS listings (
   dropoff_longitude     NUMERIC(9,6),
   notes                 TEXT,
   expires_at            TIMESTAMPTZ NOT NULL,
-  status                VARCHAR(24) NOT NULL DEFAULT 'available'
+  status                VARCHAR(32) NOT NULL DEFAULT 'available'
                         CHECK (status IN (
                           'available','accepted','claimed','arrived_at_pickup',
                           'collected','picked_up','out_for_delivery','arrived_at_dropoff',
