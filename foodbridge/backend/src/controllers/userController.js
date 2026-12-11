@@ -19,39 +19,8 @@ const isProduction = process.env.NODE_ENV === "production";
 const BCRYPT_COST = 12;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync("foodbridge-constant-time-dummy-password-placeholder", BCRYPT_COST);
 
-// Per-account failed-login throttling (10 failed attempts per normalized email within 15 minutes)
-const ACCOUNT_WINDOW_MS = 15 * 60 * 1000;
-const ACCOUNT_MAX_FAILURES = 10;
-const accountFailureMap = new Map();
-
 function isDemoModeAllowed() {
   return process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";
-}
-
-function recordAccountFailure(emailKey) {
-  const now = Date.now();
-  const prev = (accountFailureMap.get(emailKey) || []).filter((ts) => now - ts < ACCOUNT_WINDOW_MS);
-  prev.push(now);
-  accountFailureMap.set(emailKey, prev);
-  if (accountFailureMap.size > 2000) {
-    const oldestKey = accountFailureMap.keys().next().value;
-    accountFailureMap.delete(oldestKey);
-  }
-}
-
-function isAccountThrottled(emailKey) {
-  const now = Date.now();
-  const recent = (accountFailureMap.get(emailKey) || []).filter((ts) => now - ts < ACCOUNT_WINDOW_MS);
-  if (recent.length === 0) {
-    accountFailureMap.delete(emailKey);
-    return false;
-  }
-  accountFailureMap.set(emailKey, recent);
-  return recent.length >= ACCOUNT_MAX_FAILURES;
-}
-
-function clearAccountFailures(emailKey) {
-  accountFailureMap.delete(emailKey);
 }
 
 function serializeUser(user) {
@@ -205,13 +174,6 @@ export async function loginUser(req, res, next) {
 
     // 2. Standard Email + Password Login
     const normalizedEmail = String(email || "").trim().toLowerCase();
-    if (isAccountThrottled(normalizedEmail)) {
-      throw new AppError(
-        "RATE_LIMITED",
-        429,
-        "Too many failed sign-in attempts for this email. Wait 15 minutes and try again."
-      );
-    }
 
     const { rows } = await pool.query(
       "SELECT id, name, email, password_hash, role, org, phone FROM users WHERE LOWER(email) = LOWER($1)",
@@ -223,11 +185,9 @@ export async function loginUser(req, res, next) {
     const passwordMatch = await bcrypt.compare(password, hashToCheck);
 
     if (!user || !passwordMatch) {
-      recordAccountFailure(normalizedEmail);
       throw new AppError("INVALID_CREDENTIALS", 401, "Invalid email or password.");
     }
 
-    clearAccountFailures(normalizedEmail);
     const token = await issueSessionTokens(user, res);
 
     res.json({

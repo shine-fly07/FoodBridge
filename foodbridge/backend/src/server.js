@@ -98,25 +98,11 @@ app.use(
 // Body parser
 app.use(express.json({ limit: "256kb" }));
 
-// Rate limiting (strict brute-force ceiling on auth endpoints)
+// Rate limiting (general API & geocoding guards; auth login/signup unrestricted for testing/switching)
 const isTestEnv =
   process.env.NODE_ENV === "test" ||
   Boolean(process.env.NODE_TEST_CONTEXT) ||
   process.argv.some((a) => a.includes("--test"));
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 25,
-  message: {
-    error: {
-      code: "RATE_LIMITED",
-      message: "Too many authentication attempts. Please try again in 15 minutes.",
-    },
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => isTestEnv,
-});
 
 const refreshLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -172,9 +158,9 @@ app.get("/api/health", (_req, res) => {
 });
 
 // --- Auth & Users ---
-app.post("/api/users/signup", authLimiter, validateBody(signupSchema), signupUser);
-app.post("/api/users", authLimiter, validateBody(signupSchema), signupUser); // backwards compatibility
-app.post("/api/users/login", authLimiter, validateBody(loginSchema), loginUser);
+app.post("/api/users/signup", validateBody(signupSchema), signupUser);
+app.post("/api/users", validateBody(signupSchema), signupUser); // backwards compatibility
+app.post("/api/users/login", validateBody(loginSchema), loginUser);
 app.post("/api/users/refresh", refreshLimiter, verifyCsrfRequest, refreshSession);
 app.post("/api/users/logout", verifyCsrfRequest, logoutUser);
 app.get("/api/users/me", authenticate, getMe);

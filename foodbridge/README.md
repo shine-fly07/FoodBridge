@@ -199,7 +199,7 @@ npm run test:backend
 ```
 
 - `test:frontend`: 18 unit tests across 4 suites covering response normalization, `NaN` guards, in-memory JWT handling, cross-tab sync, hero scroll math, and landing routes.
-- `test:backend`: 22 Supertest API tests covering signup/login, rotating `httpOnly` refresh tokens, reuse detection, CSRF protection, per-account throttling, role and owner authorization, concurrency claim locking, geo-tracked delivery transitions, certificates, map validation, CORS, rate/body limits, production env guards, and shared field limits.
+- `test:backend`: 22 Supertest API tests covering signup/login, rotating `httpOnly` refresh tokens, reuse detection, CSRF protection, role and owner authorization, concurrency claim locking, geo-tracked delivery transitions, certificates, map validation, CORS, rate/body limits, production env guards, and shared field limits.
 
 ---
 

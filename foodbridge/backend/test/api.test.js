@@ -856,28 +856,29 @@ describe("FoodBridge Hardened API Test Suite", () => {
     assert.equal(afterLogout.status, 401);
   });
 
-  test("22. Per-Account Failed Login Throttling", async () => {
-    const email = `throttle_${Date.now()}@foodbridge.org`;
+  test("22. Repeated Consecutive Logins Work Without 15-Minute 429 Lockout", async () => {
+    const email = `unthrottled_${Date.now()}@foodbridge.org`;
     await request(app).post("/api/users/signup").send({
-      name: "Throttle Target",
+      name: "Repeat Login User",
       email,
       password: "StrongPassword123",
       role: "donor",
     });
 
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 12; i += 1) {
       const failRes = await request(app).post("/api/users/login").send({
         email,
         password: "WrongPassword!",
       });
       assert.equal(failRes.status, 401);
+      assert.equal(failRes.body.error.code, "INVALID_CREDENTIALS");
     }
 
-    const lockedRes = await request(app).post("/api/users/login").send({
+    const validRes = await request(app).post("/api/users/login").send({
       email,
       password: "StrongPassword123",
     });
-    assert.equal(lockedRes.status, 429);
-    assert.equal(lockedRes.body.error.code, "RATE_LIMITED");
+    assert.equal(validRes.status, 200);
+    assert.ok(validRes.body.token);
   });
 });
