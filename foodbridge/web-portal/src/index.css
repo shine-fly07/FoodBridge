@@ -1,84 +1,261 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=Quicksand:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 @import "./styles/tokens.css";
 
-@theme {
-  --color-cream: #FFF8EC;
-  --color-surface: #FFFFFF;
-  --color-subtle: #F6EDE0;
-  --color-leaf: #2F5D3A;
-  --color-leaf-light: #417D50;
-  --color-leaf-dark: #1E3D26;
-  --color-tomato: #E8643C;
-  --color-tomato-light: #F07E5B;
-  --color-tomato-dark: #C24823;
-  --color-mango: #F2B33D;
-  --color-mango-dark: #D49624;
-  --color-forest: #1F3326;
-  --color-muted: #566E5E;
-  --color-light: #8CA093;
-  --color-border: #E6D9C8;
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-primary: var(--primary);
+  --color-primary-button: var(--primary-button);
+  --color-text-on-primary: var(--text-on-primary);
+  --color-link: var(--link-and-focus);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-text-on-secondary: var(--text-on-secondary);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-highlight-tint: var(--highlight-tint);
+  --color-border: var(--border);
+  --color-border-input: var(--border-input);
 
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-heading: 'Quicksand', -apple-system, sans-serif;
-  --font-body: 'Inter', -apple-system, system-ui, sans-serif;
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-success-text: var(--status-success-text);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-warning-text: var(--status-warning-text);
+  --color-status-error-bg: var(--status-error-bg);
+  --color-status-error-text: var(--status-error-text);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-info-text: var(--status-info-text);
 
-  --radius-sm: 0.5rem;
-  --radius-md: 0.85rem;
-  --radius-lg: 1.25rem;
-  --radius-xl: 1.75rem;
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+  --font-body: var(--font-body);
 
-  --shadow-warm-sm: 0 2px 8px rgba(31, 51, 38, 0.05);
-  --shadow-warm-md: 0 6px 20px rgba(31, 51, 38, 0.08);
-  --shadow-warm-lg: 0 12px 36px rgba(31, 51, 38, 0.12);
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-card);
+
+  --shadow-subtle: var(--shadow-subtle);
 }
 
-/* Global resets & typography */
 html {
   scroll-behavior: smooth;
   font-family: var(--font-body);
+  font-size: 16px;
 }
 
 body {
-  background-color: var(--color-bg-cream);
-  color: var(--color-forest-text);
+  background-color: var(--background);
+  color: var(--text);
   font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
   min-height: 100vh;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color var(--transition-normal), color var(--transition-normal);
 }
 
-h1, h2, h3, .font-display {
+/* Fraunces serif strictly for page and section headings */
+h1,
+h2,
+h3,
+.font-display {
   font-family: var(--font-display);
 }
 
-h4, h5, h6, .font-heading {
-  font-family: var(--font-heading);
+/* Inter sans for UI, subheadings, labels, captions, and body */
+h4,
+h5,
+h6,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-body);
 }
 
-/* Accessible focus ring */
 :focus-visible {
-  outline: 2px solid var(--color-leaf-green);
+  outline: 2px solid var(--link-and-focus);
   outline-offset: 2px;
 }
 
-/* Custom scrollbars */
+/* Scrollbars aligned to theme variables */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-subtle);
+  background: var(--background);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-border);
+  background: var(--border-input);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-leaf-green-light);
+  background: var(--link-and-focus);
+}
+
+/* Calm flat card & control surfaces (replaces legacy 3D offset styles) */
+.fb-card,
+.fb-card-3d {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-subtle);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.fb-card--interactive:hover,
+.fb-card-3d--interactive:hover {
+  border-color: var(--border-input);
+}
+
+.fb-button,
+.fb-button-3d {
+  border-radius: var(--radius-control);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+/* Countdown & pickup window badge */
+.pickup-window {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: var(--font-body);
+  background-color: var(--secondary-soft);
+  color: var(--text-on-secondary);
+  border: 1px solid var(--border);
+}
+
+/* Light Your Lantern selection surfaces */
+.light-lantern-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.light-lantern-card:hover {
+  background-color: var(--highlight-tint);
+}
+
+.light-lantern-card.is-selected {
+  background-color: var(--highlight-tint);
+  border-color: var(--link-and-focus);
+  box-shadow: var(--shadow-subtle);
+}
+
+/* Leaflet Map & Attribution Legibility across both themes */
+.leaflet-container {
+  background-color: var(--background);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.leaflet-control-zoom a {
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: var(--highlight-tint) !important;
+  color: var(--link-and-focus) !important;
+}
+
+.leaflet-control-attribution {
+  background-color: var(--surface) !important;
+  color: var(--text-secondary) !important;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+}
+
+.leaflet-control-attribution a {
+  color: var(--link-and-focus) !important;
+  text-decoration: underline;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card) !important;
+  box-shadow: var(--shadow-subtle) !important;
+}
+
+/* Subtle page transition & hero lantern bob */
+@keyframes pageFadeIn {
+  from {
+    opacity: 0.92;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-enter {
+  animation: pageFadeIn 180ms ease-out forwards;
+}
+
+@keyframes fbLanternBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.fb-hero-lantern {
+  animation: fbLanternBob 3s ease-in-out infinite;
+}
+
+.fb-hero-wrapper {
+  height: 220vh;
+}
+
+@media (max-width: 640px) {
+  .fb-hero-wrapper {
+    height: 160vh;
+  }
+}
+
+.fb-reveal {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 450ms ease, transform 450ms ease;
+}
+
+.fb-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .fb-hero-lantern {
+    animation: none !important;
+  }
+  .fb-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }

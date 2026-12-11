@@ -2,6 +2,7 @@ import { test, describe, before } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { app } from "../src/server.js";
+import { validateEnvironment } from "../src/config/env.js";
 
 describe("FoodBridge Hardened API Test Suite", () => {
   let donorToken = "";
@@ -313,6 +314,8 @@ describe("FoodBridge Hardened API Test Suite", () => {
       },
     ];
 
+    const auditKey = process.env.AUDIT_API_KEY || "foodbridge-secret-key-2026";
+
     // Unauthorized without key
     const noKey = await request(app).post("/api/audits/bulk").send({ rows: sampleRows });
     assert.equal(noKey.status, 401);
@@ -320,7 +323,7 @@ describe("FoodBridge Hardened API Test Suite", () => {
     // Initial bulk insert with valid key
     const firstSync = await request(app)
       .post("/api/audits/bulk")
-      .set("x-api-key", "foodbridge-secret-key-2026")
+      .set("x-api-key", auditKey)
       .send({ rows: sampleRows });
     assert.equal(firstSync.status, 200);
     assert.equal(firstSync.body.inserted, 2);
@@ -328,7 +331,7 @@ describe("FoodBridge Hardened API Test Suite", () => {
     // Resyncing identical rows gracefully skips duplicates (ON CONFLICT DO NOTHING)
     const secondSync = await request(app)
       .post("/api/audits/bulk")
-      .set("x-api-key", "foodbridge-secret-key-2026")
+      .set("x-api-key", auditKey)
       .send({ rows: sampleRows });
     assert.equal(secondSync.status, 200);
     assert.equal(secondSync.body.inserted, 0, "Duplicate rows should be skipped");
@@ -360,5 +363,411 @@ describe("FoodBridge Hardened API Test Suite", () => {
     // Confirm real platform meal total was NOT affected by game scores
     const afterImpact = await request(app).get("/api/impact/summary");
     assert.equal(afterImpact.body.mealsDiverted, platformMealsBefore, "Game score must NOT count towards platform meals");
+  });
+
+  test("12. Lantern Certificates: POST /api/certificates & GET /api/certificates/:id", async () => {
+    // Unauthenticated rejected
+    const unauth = await request(app)
+      .post("/api/certificates")
+      .send({ name: "Alex", lanternId: "hope" });
+    assert.equal(unauth.status, 401);
+
+    // Zod validation rejects invalid lanternId and short name
+    const badInput = await request(app)
+      .post("/api/certificates")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({ name: "A", lanternId: "invalid_lantern" });
+    assert.equal(badInput.status, 422);
+    assert.equal(badInput.body.error.code, "VALIDATION_ERROR");
+
+    // Valid certificate issued
+    const created = await request(app)
+      .post("/api/certificates")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({ name: "Campus Canteen Lead", lanternId: "hope" });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.verified, true);
+    assert.equal(created.body.certificate.lanternId, "hope");
+    assert.equal(created.body.certificate.role, "donor");
+    assert.ok(created.body.certificate.id.startsWith("FB-HOPE-"));
+
+    // Public verification lookup succeeds
+    const lookup = await request(app).get(`/api/certificates/${created.body.certificate.id}`);
+    assert.equal(lookup.status, 200);
+    assert.equal(lookup.body.verified, true);
+    assert.equal(lookup.body.certificate.name, "Campus Canteen Lead");
+
+    // Unknown ID returns 404
+    const missing = await request(app).get("/api/certificates/FB-HOPE-DOESNOTEXIST");
+    assert.equal(missing.status, 404);
+  });
+
+  test("13. Extended Geo-Tracked Pipeline: NGO Accept -> Claim -> Arrive -> Collect -> Deliver -> Distribute", async () => {
+    const postRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({
+        title: "80 Servings Vegetable Khichdi",
+        meals: 80,
+        pickupAddress: "Hostel 2 Loading Gate",
+        pickupLatitude: 12.9716,
+        pickupLongitude: 77.5946,
+        expiresInMinutes: 150,
+      });
+    assert.equal(postRes.status, 201);
+    assert.equal(postRes.body.pickupLatitude, 12.9716);
+    const id = postRes.body.id;
+
+    // NGO accepts & sets drop-off coordinates
+    const acceptRes = await request(app)
+      .post(`/api/listings/${id}/accept-ngo`)
+      .set("Authorization", `Bearer ${ngoToken}`)
+      .send({
+        dropoffAddress: "Hope Shelter Kitchen",
+        dropoffLatitude: 12.981,
+        dropoffLongitude: 77.602,
+      });
+    assert.equal(acceptRes.status, 200);
+    assert.equal(acceptRes.body.status, "accepted");
+    assert.equal(acceptRes.body.dropoffAddress, "Hope Shelter Kitchen");
+
+    // NGO notifies volunteers
+    const alertRes = await request(app)
+      .post("/api/volunteer-alerts")
+      .set("Authorization", `Bearer ${ngoToken}`)
+      .send({ listingId: id });
+    assert.equal(alertRes.status, 200);
+    assert.equal(alertRes.body.notified, true);
+
+    // Volunteer claims, arrives, collects, starts delivery, arrives drop-off, delivers
+    const claimRes = await request(app).post(`/api/listings/${id}/claim`).set("Authorization", `Bearer ${volunteerToken}`);
+    assert.equal(claimRes.status, 200);
+
+    const arriveRes = await request(app).post(`/api/listings/${id}/arrive`).set("Authorization", `Bearer ${volunteerToken}`);
+    assert.equal(arriveRes.status, 200);
+    assert.equal(arriveRes.body.status, "arrived_at_pickup");
+
+    const collectRes = await request(app).post(`/api/listings/${id}/collect`).set("Authorization", `Bearer ${volunteerToken}`);
+    assert.equal(collectRes.status, 200);
+    assert.equal(collectRes.body.status, "collected");
+
+    const startRes = await request(app).post(`/api/listings/${id}/start-delivery`).set("Authorization", `Bearer ${volunteerToken}`);
+    assert.equal(startRes.status, 200);
+    assert.equal(startRes.body.status, "out_for_delivery");
+
+    const dropRes = await request(app).post(`/api/listings/${id}/arrive-dropoff`).set("Authorization", `Bearer ${volunteerToken}`);
+    assert.equal(dropRes.status, 200);
+    assert.equal(dropRes.body.status, "arrived_at_dropoff");
+
+    const deliverRes = await request(app).post(`/api/listings/${id}/deliver`).set("Authorization", `Bearer ${volunteerToken}`);
+    assert.equal(deliverRes.status, 200);
+    assert.equal(deliverRes.body.status, "delivered");
+
+    const distRes = await request(app).post(`/api/listings/${id}/distribute`).set("Authorization", `Bearer ${ngoToken}`);
+    assert.equal(distRes.status, 200);
+    assert.equal(distRes.body.status, "distributed");
+  });
+
+  test("14. Map Validation & Env-Driven CORS Policy", async () => {
+    const badCoords = await request(app).get("/api/map/reverse?lat=999&lng=77.5");
+    assert.equal(badCoords.status, 400);
+    assert.equal(badCoords.body.error.code, "VALIDATION_ERROR");
+
+    const allowedOrigin = (process.env.CORS_ORIGIN || "http://localhost:5174").split(",")[0].trim();
+    const okCors = await request(app)
+      .get("/api/health")
+      .set("Origin", allowedOrigin);
+    assert.equal(okCors.status, 200);
+    assert.equal(okCors.headers["access-control-allow-origin"], allowedOrigin);
+
+    if (process.env.CORS_ORIGIN) {
+      const blockedCors = await request(app)
+        .get("/api/health")
+        .set("Origin", "https://malicious-example.invalid");
+      assert.equal(blockedCors.status, 403);
+      assert.equal(blockedCors.body.error.code, "CORS_FORBIDDEN");
+    }
+  });
+
+  test("15. Security Hardening: Production Env Guard & x-user-id Restriction", async () => {
+    assert.throws(
+      () =>
+        validateEnvironment(
+          {
+            NODE_ENV: "production",
+            PORT: "4000",
+            DATABASE_URL: "postgres://user:pass@localhost:5432/foodbridge",
+            AUDIT_API_KEY: "prod-audit-key-strong-value-1234",
+            CORS_ORIGIN: "https://foodbridge.example.com",
+          },
+          { exitOnFailure: false }
+        ),
+      /JWT_SECRET/
+    );
+
+    assert.throws(
+      () =>
+        validateEnvironment(
+          {
+            NODE_ENV: "production",
+            PORT: "4000",
+            DATABASE_URL: "postgres://user:pass@localhost:5432/foodbridge",
+            JWT_SECRET: "your-secure-jwt-secret-at-least-32-characters",
+            AUDIT_API_KEY: "prod-audit-key-strong-value-1234",
+            CORS_ORIGIN: "https://foodbridge.example.com",
+          },
+          { exitOnFailure: false }
+        ),
+      /default or placeholder/
+    );
+
+    assert.throws(
+      () =>
+        validateEnvironment(
+          {
+            NODE_ENV: "production",
+            PORT: "4000",
+            DATABASE_URL: "postgres://user:pass@localhost:5432/foodbridge",
+            JWT_SECRET: "a-very-strong-non-default-production-jwt-secret-999",
+            AUDIT_API_KEY: "prod-audit-key-strong-value-1234",
+            CORS_ORIGIN: "https://foodbridge.example.com",
+            DEMO_MODE: "true",
+          },
+          { exitOnFailure: false }
+        ),
+      /DEMO_MODE=true is forbidden/
+    );
+
+    // x-user-id must be ignored whenever DEMO_MODE is false
+    const prevDemo = process.env.DEMO_MODE;
+    const prevBypass = process.env.TEST_BYPASS_AUTH;
+    try {
+      process.env.DEMO_MODE = "false";
+      process.env.TEST_BYPASS_AUTH = "true";
+      const bypassAttempt = await request(app)
+        .get("/api/users/me")
+        .set("x-user-id", "1");
+      assert.equal(bypassAttempt.status, 401);
+      assert.equal(bypassAttempt.body.error.code, "UNAUTHENTICATED");
+    } finally {
+      process.env.DEMO_MODE = prevDemo;
+      if (prevBypass === undefined) delete process.env.TEST_BYPASS_AUTH;
+      else process.env.TEST_BYPASS_AUTH = prevBypass;
+    }
+
+    // Verify CORS preflight allowedHeaders excludes x-user-id when DEMO_MODE is not enabled at boot
+    const preflight = await request(app)
+      .options("/api/health")
+      .set("Origin", (process.env.CORS_ORIGIN || "http://localhost:5174").split(",")[0].trim())
+      .set("Access-Control-Request-Method", "GET");
+    assert.equal(preflight.status, 204);
+    const allowHeaders = String(preflight.headers["access-control-allow-headers"] || "").toLowerCase();
+    if (process.env.DEMO_MODE !== "true" || process.env.NODE_ENV === "production") {
+      assert.ok(!allowHeaders.includes("x-user-id"));
+    } else {
+      assert.ok(allowHeaders.includes("x-user-id"));
+    }
+  });
+
+  test("16. Pipeline Authorization: Logged-Out 401, Role 403 & Owner Checks", async () => {
+    // Sign up a second volunteer and second NGO to test ownership checks
+    const ts = Date.now();
+    const vol2Signup = await request(app).post("/api/users/signup").send({
+      name: "Second Courier",
+      email: `vol2_${ts}@foodbridge.org`,
+      password: "securePassword123",
+      role: "volunteer",
+      org: "Campus Cyclists",
+    });
+    assert.equal(vol2Signup.status, 201);
+    const volunteer2Token = vol2Signup.body.token;
+
+    const ngo2Signup = await request(app).post("/api/users/signup").send({
+      name: "Second Shelter",
+      email: `ngo2_${ts}@foodbridge.org`,
+      password: "securePassword123",
+      role: "ngo",
+      org: "Eastside Shelter",
+    });
+    assert.equal(ngo2Signup.status, 201);
+    const ngo2Token = ngo2Signup.body.token;
+
+    // Create a fresh donation as donor
+    const createRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({
+        title: "Auth Check Surplus Trays",
+        meals: 18,
+        pickupAddress: "North Dining Pavilion",
+        expiresInMinutes: 120,
+      });
+    assert.equal(createRes.status, 201);
+    const id = createRes.body.id;
+
+    // Logged-out users receive 401 on protected pipeline & alert endpoints
+    for (const ep of [
+      { method: "post", path: `/api/listings/${id}/accept-ngo`, body: { dropoffAddress: "X" } },
+      { method: "post", path: `/api/listings/${id}/arrive` },
+      { method: "post", path: `/api/listings/${id}/start-delivery` },
+      { method: "post", path: `/api/listings/${id}/arrive-dropoff` },
+      { method: "post", path: `/api/listings/${id}/deliver` },
+      { method: "post", path: "/api/volunteer-alerts", body: { listingId: id } },
+    ]) {
+      const unauthRes = await request(app)[ep.method](ep.path).send(ep.body || {});
+      assert.equal(unauthRes.status, 401, `Expected 401 on ${ep.path}`);
+    }
+
+    // Donors cannot act as NGOs
+    const donorAcceptRes = await request(app)
+      .post(`/api/listings/${id}/accept-ngo`)
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({ dropoffAddress: "Unauthorized Shelter" });
+    assert.equal(donorAcceptRes.status, 403);
+    assert.equal(donorAcceptRes.body.error.code, "UNAUTHORIZED");
+
+    const donorAlertRes = await request(app)
+      .post("/api/volunteer-alerts")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({ listingId: id });
+    assert.equal(donorAlertRes.status, 403);
+
+    // NGO 1 accepts, claims, and alerts
+    const acceptRes = await request(app)
+      .post(`/api/listings/${id}/accept-ngo`)
+      .set("Authorization", `Bearer ${ngoToken}`)
+      .send({ dropoffAddress: "Hope Community Shelter" });
+    assert.equal(acceptRes.status, 200);
+
+    // Non-owning NGO 2 cannot broadcast volunteer alerts for NGO 1's listing
+    const ngo2AlertRes = await request(app)
+      .post("/api/volunteer-alerts")
+      .set("Authorization", `Bearer ${ngo2Token}`)
+      .send({ listingId: id });
+    assert.equal(ngo2AlertRes.status, 403);
+    assert.equal(ngo2AlertRes.body.error.code, "NOT_OWNER");
+
+    // Volunteer 1 claims listing
+    const claimRes = await request(app)
+      .post(`/api/listings/${id}/claim`)
+      .set("Authorization", `Bearer ${volunteerToken}`);
+    assert.equal(claimRes.status, 200);
+
+    // Unassigned Volunteer 2 cannot advance any courier step
+    const vol2Arrive = await request(app)
+      .post(`/api/listings/${id}/arrive`)
+      .set("Authorization", `Bearer ${volunteer2Token}`);
+    assert.equal(vol2Arrive.status, 403);
+    assert.equal(vol2Arrive.body.error.code, "NOT_OWNER");
+
+    // Advance Volunteer 1 to delivered
+    assert.equal((await request(app).post(`/api/listings/${id}/arrive`).set("Authorization", `Bearer ${volunteerToken}`)).status, 200);
+    assert.equal((await request(app).post(`/api/listings/${id}/collect`).set("Authorization", `Bearer ${volunteerToken}`)).status, 200);
+
+    const vol2Start = await request(app)
+      .post(`/api/listings/${id}/start-delivery`)
+      .set("Authorization", `Bearer ${volunteer2Token}`);
+    assert.equal(vol2Start.status, 403);
+    assert.equal(vol2Start.body.error.code, "NOT_OWNER");
+
+    assert.equal((await request(app).post(`/api/listings/${id}/start-delivery`).set("Authorization", `Bearer ${volunteerToken}`)).status, 200);
+
+    const vol2Dropoff = await request(app)
+      .post(`/api/listings/${id}/arrive-dropoff`)
+      .set("Authorization", `Bearer ${volunteer2Token}`);
+    assert.equal(vol2Dropoff.status, 403);
+    assert.equal(vol2Dropoff.body.error.code, "NOT_OWNER");
+
+    assert.equal((await request(app).post(`/api/listings/${id}/arrive-dropoff`).set("Authorization", `Bearer ${volunteerToken}`)).status, 200);
+
+    const vol2Deliver = await request(app)
+      .post(`/api/listings/${id}/deliver`)
+      .set("Authorization", `Bearer ${volunteer2Token}`);
+    assert.equal(vol2Deliver.status, 403);
+    assert.equal(vol2Deliver.body.error.code, "NOT_OWNER");
+
+    assert.equal((await request(app).post(`/api/listings/${id}/deliver`).set("Authorization", `Bearer ${volunteerToken}`)).status, 200);
+
+    // Non-owning NGO 2 cannot confirm distribution on NGO 1's listing
+    const ngo2Distribute = await request(app)
+      .post(`/api/listings/${id}/distribute`)
+      .set("Authorization", `Bearer ${ngo2Token}`);
+    assert.equal(ngo2Distribute.status, 403);
+    assert.equal(ngo2Distribute.body.error.code, "NOT_OWNER");
+
+    // Owning NGO 1 succeeds
+    const ngo1Distribute = await request(app)
+      .post(`/api/listings/${id}/distribute`)
+      .set("Authorization", `Bearer ${ngoToken}`);
+    assert.equal(ngo1Distribute.status, 200);
+    assert.equal(ngo1Distribute.body.status, "distributed");
+  });
+
+  test("17. Helmet Headers, Body Limit & Map Query Length Guard", async () => {
+    const healthRes = await request(app).get("/api/health");
+    assert.equal(healthRes.headers["x-content-type-options"], "nosniff");
+
+    const longQuery = "a".repeat(121);
+    const badGeocode = await request(app).get(`/api/map/geocode?q=${longQuery}`);
+    assert.equal(badGeocode.status, 400);
+    assert.equal(badGeocode.body.error.code, "VALIDATION_ERROR");
+
+    const oversizedRes = await request(app)
+      .post("/api/certificates")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({ name: "X".repeat(300 * 1024), role: "Donor", badge: "100 Meals" });
+    assert.equal(oversizedRes.status, 413);
+  });
+
+  test("18. Shared Field Limits: 200-char Address Succeeds, 161-char Description & Empty Address Fail Cleanly", async () => {
+    // 200-character pickup address succeeds and builds <=80-char short label
+    const longAddress =
+      "Arab Lane B street, Arab Lines, Ashok Nagar, Ashokanagar, Bengaluru Central City Corporation, Bengaluru North Subdivision, Bengaluru Urban District, Karnataka State, Southern Region, 560025, India!";
+    assert.ok(longAddress.length >= 195 && longAddress.length <= 210);
+    const padAddress = longAddress.padEnd(200, "x").slice(0, 200);
+    assert.equal(padAddress.length, 200);
+
+    const okRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({
+        title: "Fresh Canteen Trays",
+        meals: 25,
+        pickupAddress: padAddress,
+        expiresInMinutes: 120,
+      });
+    assert.equal(okRes.status, 201);
+    assert.equal(okRes.body.pickupAddress.length, 200);
+    assert.ok(okRes.body.pickupShortLabel && okRes.body.pickupShortLabel.length <= 80);
+
+    // 161-character description fails with friendly field-level message
+    const tooLongTitle = "T".repeat(161);
+    const badTitleRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({
+        title: tooLongTitle,
+        meals: 25,
+        pickupAddress: "Central Dining Hall Dock 2",
+        expiresInMinutes: 120,
+      });
+    assert.equal(badTitleRes.status, 422);
+    assert.equal(badTitleRes.body.error.code, "VALIDATION_ERROR");
+    const titleErr = badTitleRes.body.error.details?.find((d) => d.field === "title");
+    assert.equal(titleErr?.message, "Keep the description under 160 characters.");
+
+    // Empty pickup address fails with its own field-level message
+    const emptyAddrRes = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${donorToken}`)
+      .send({
+        title: "Valid Surplus Meal Batch",
+        meals: 25,
+        pickupAddress: "",
+        expiresInMinutes: 120,
+      });
+    assert.equal(emptyAddrRes.status, 422);
+    const addrErr = emptyAddrRes.body.error.details?.find((d) => d.field === "pickupAddress");
+    assert.equal(addrErr?.message, "Enter a pickup address of at least 5 characters.");
   });
 });

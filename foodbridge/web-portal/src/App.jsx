@@ -1,28 +1,24 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { AlertCircle, X } from "lucide-react";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
 import { AuthModal } from "./components/AuthModal";
 import { ToastProvider, useToast } from "./components/ui/Toast";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { useListings } from "./hooks/useListings";
-import { subscribeDemoMode, checkBackendHealth, fetchImpactSummary, fetchMonthlyImpact } from "./services/api";
-
+import { subscribeDemoMode, checkBackendHealth } from "./services/api";
 import { Loader } from "./components/ui/Loader";
 
 import { LandingView } from "./views/LandingView";
 const DonateView = React.lazy(() => import("./views/DonateView").then((m) => ({ default: m.DonateView })));
 const CourierView = React.lazy(() => import("./views/CourierView").then((m) => ({ default: m.CourierView })));
 const NgoView = React.lazy(() => import("./views/NgoView").then((m) => ({ default: m.NgoView })));
-const PortalView = React.lazy(() => import("./views/PortalView").then((m) => ({ default: m.PortalView })));
 const ImpactView = React.lazy(() => import("./views/ImpactView").then((m) => ({ default: m.ImpactView })));
+const RecognitionView = React.lazy(() => import("./views/RecognitionView").then((m) => ({ default: m.RecognitionView })));
 const NotFoundView = React.lazy(() => import("./views/NotFoundView").then((m) => ({ default: m.NotFoundView })));
-const GameRedirectView = React.lazy(() => import("./views/GameRedirectView").then((m) => ({ default: m.GameRedirectView })));
 
-/**
- * Handles smooth scrolling to landing anchors (#problem, #how-it-works, #impact, #get-involved)
- * or scrolls to top on route change.
- */
 function ScrollHandler() {
   const location = useLocation();
 
@@ -30,14 +26,12 @@ function ScrollHandler() {
     const titles = {
       "/": "FoodBridge — Surplus Food Rescue Platform",
       "/donate": "Donate Surplus Food — FoodBridge",
-      "/courier": "Volunteer Courier Board — FoodBridge",
+      "/courier": "Courier Dispatch Board — FoodBridge",
       "/ngo": "NGO Shelter Hub — FoodBridge",
-      "/portal": "Rescue Control Center — FoodBridge",
       "/impact": "Quantified Impact & Audits — FoodBridge",
-      "/game": "2D Food Rescue Runner — FoodBridge",
+      "/recognition": "Community Recognition — FoodBridge",
     };
-    const title = titles[location.pathname] || (location.pathname.startsWith("/portal/") ? "Rescue Control Center — FoodBridge" : "FoodBridge");
-    document.title = title;
+    document.title = titles[location.pathname] || "Page Not Found — FoodBridge";
 
     if (location.hash) {
       const el = document.querySelector(location.hash);
@@ -55,31 +49,83 @@ function ScrollHandler() {
 }
 
 function MainAppContent() {
+<<<<<<< HEAD
   const { currentUser, activeRole, setActiveRole, authModalOpen, authModalOptions, openAuthModal, closeAuthModal, logout } = useAuth();
   const { listings, loading, refresh, addListing, accept, claim, collect, deliver, confirmDelivery, cancel, totalDivertedMeals, availableListings } = useListings();
+=======
+  const location = useLocation();
+  const { currentUser, isAuthenticated, activeRole, setActiveRole, authModalOpen, authModalOptions, openAuthModal, closeAuthModal, logout } = useAuth();
+  const {
+    listings,
+    loading: listingsLoading,
+    refresh,
+    addListing,
+    acceptNgo,
+    claim,
+    arrive,
+    collect,
+    startDelivery,
+    arriveDropoff,
+    deliver,
+    distribute,
+    cancel,
+    totalDivertedMeals,
+    availableListings,
+  } = useListings();
+  const toast = useToast();
+>>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
 
-  const [isDemoMode, setIsDemoMode] = useState(false);
-  const [impactData, setImpactData] = useState(null);
-  const [myOrgImpactData, setMyOrgImpactData] = useState(null);
+  const [apiUnreachable, setApiUnreachable] = useState(false);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const [heroState, setHeroState] = useState({ inView: location.pathname === "/", isNight: false });
+
+  const handleHeroStateChange = useCallback((next) => {
+    setHeroState((prev) =>
+      prev.inView === next.inView && prev.isNight === next.isNight ? prev : next
+    );
+  }, []);
+
+  const dataRoutes = new Set(["/", "/donate", "/courier", "/ngo", "/impact", "/recognition"]);
+  const needsData = dataRoutes.has(location.pathname);
 
   useEffect(() => {
-    checkBackendHealth();
+    checkBackendHealth().then((info) => {
+      setApiUnreachable(!info);
+    });
     return subscribeDemoMode((active) => {
-      setIsDemoMode(active);
+      if (active) setApiUnreachable(true);
     });
   }, []);
 
-  useEffect(() => {
-    async function loadStats() {
-      try {
-        const [sum, mth] = await Promise.all([fetchImpactSummary(), fetchMonthlyImpact()]);
-        setImpactData(sum);
-        setMyOrgImpactData(mth);
-      } catch (_e) {}
+  const executeProtectedAction = async (requiredRole, actionFn) => {
+    if (!isAuthenticated || !currentUser || (requiredRole && currentUser.role !== requiredRole)) {
+      const roleLabel = requiredRole === "volunteer" ? "Volunteer" : requiredRole === "ngo" ? "NGO" : "Donor";
+      toast.info(`Sign in with a ${roleLabel} account to continue.`);
+      return new Promise((resolve, reject) => {
+        openAuthModal({
+          role: requiredRole || activeRole || "donor",
+          tab: "quick",
+          onLoginSuccess: async (loggedInUser) => {
+            if (requiredRole && loggedInUser?.role !== requiredRole) {
+              toast.error(`This action requires a ${roleLabel} account.`);
+              reject(new Error(`Requires ${requiredRole} role`));
+              return;
+            }
+            try {
+              const res = await actionFn();
+              resolve(res);
+            } catch (err) {
+              reject(err);
+            }
+          },
+          onCancel: () => reject(new Error("Authentication cancelled")),
+        });
+      });
     }
-    loadStats();
-  }, [listings]);
+    return actionFn();
+  };
 
+<<<<<<< HEAD
   const handleAction = async (id, actionType, details) => {
     if (actionType === "accept") return accept(id, details?.dropoffAddress);
     if (actionType === "claim") return claim(id);
@@ -87,13 +133,28 @@ function MainAppContent() {
     if (actionType === "deliver") return deliver(id);
     if (actionType === "confirm-delivery") return confirmDelivery(id);
     if (actionType === "cancel") return cancel(id);
+=======
+  const handlePostListing = async (formData) => {
+    return executeProtectedAction("donor", () => addListing(formData));
+  };
+
+  const handleAction = async (id, actionType, payload) => {
+    if (actionType === "accept-ngo") return executeProtectedAction("ngo", () => acceptNgo(id, payload));
+    if (actionType === "claim") return executeProtectedAction("volunteer", () => claim(id));
+    if (actionType === "arrive") return executeProtectedAction("volunteer", () => arrive(id));
+    if (actionType === "collect") return executeProtectedAction("volunteer", () => collect(id));
+    if (actionType === "start-delivery") return executeProtectedAction("volunteer", () => startDelivery(id));
+    if (actionType === "arrive-dropoff") return executeProtectedAction("volunteer", () => arriveDropoff(id));
+    if (actionType === "deliver") return executeProtectedAction("volunteer", () => deliver(id));
+    if (actionType === "distribute") return executeProtectedAction("ngo", () => distribute(id));
+    if (actionType === "cancel") return executeProtectedAction("donor", () => cancel(id));
+>>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-[var(--color-bg-cream)] text-[var(--color-forest-text)]">
+    <div className="flex flex-col min-h-screen bg-[var(--background)] text-[var(--text)]">
       <ScrollHandler />
 
-      {/* Shared Unified Navbar */}
       <Navbar
         currentUser={currentUser}
         activeRole={activeRole}
@@ -101,103 +162,96 @@ function MainAppContent() {
         onOpenAuth={openAuthModal}
         onLogout={logout}
         onRefresh={refresh}
-        totalDivertedMeals={totalDivertedMeals}
-        isDemoMode={isDemoMode}
+        activeListingsCount={availableListings.length}
+        heroInView={heroState.inView}
+        heroIsNight={heroState.isNight}
       />
 
-      {/* Main Route Content */}
-      <main className="flex-1">
-        <React.Suspense fallback={<Loader text="Loading FoodBridge view..." className="py-20" />}>
-          <Routes>
-          {/* Main SPA Pages */}
-          <Route
-            path="/"
-            element={
-              <LandingView
-                totalDivertedMeals={totalDivertedMeals}
-                activeListingsCount={availableListings.length}
-                listings={listings}
-                availableListings={availableListings}
-                onAction={handleAction}
-              />
-            }
-          />
-          <Route
-            path="/donate"
-            element={
-              <DonateView
-                listings={listings}
-                onPostListing={addListing}
-                onAction={handleAction}
-              />
-            }
-          />
-          <Route
-            path="/courier"
-            element={
-              <CourierView
-                listings={listings}
-                onAction={handleAction}
-              />
-            }
-          />
-          <Route
-            path="/ngo"
-            element={
-              <NgoView
-                listings={listings}
-                onAction={handleAction}
-              />
-            }
-          />
-          <Route
-            path="/portal"
-            element={
-              <PortalView
-                listings={listings}
-                onPostListing={addListing}
-                onAction={handleAction}
-                impactData={impactData}
-                myOrgImpactData={myOrgImpactData}
-              />
-            }
-          />
-          <Route
-            path="/portal/:role"
-            element={
-              <PortalView
-                listings={listings}
-                onPostListing={addListing}
-                onAction={handleAction}
-                impactData={impactData}
-                myOrgImpactData={myOrgImpactData}
-              />
-            }
-          />
-          <Route path="/impact" element={<ImpactView />} />
-          <Route path="/login" element={<Navigate to="/portal" replace />} />
-          <Route path="/signup" element={<Navigate to="/portal" replace />} />
-          <Route path="/game" element={<GameRedirectView />} />
+      {apiUnreachable && !noticeDismissed && needsData && (
+        <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 relative z-20">
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-[8px] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-xs text-[var(--status-warning-text)]"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>API server is unreachable. Live listings and database updates may be unavailable until reconnected.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNoticeDismissed(true)}
+              aria-label="Dismiss API status notice"
+              className="p-1 rounded-[6px] hover:bg-[var(--surface)]/40 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
-          {/* Legacy multi-page route redirects */}
-          <Route path="/portal.html" element={<Navigate to="/portal" replace />} />
-          <Route path="/courier.html" element={<Navigate to="/courier" replace />} />
-          <Route path="/donate.html" element={<Navigate to="/donate" replace />} />
-          <Route path="/ngo-hub.html" element={<Navigate to="/ngo" replace />} />
-          <Route path="/app.html" element={<Navigate to="/portal" replace />} />
-          <Route path="/landing.html" element={<Navigate to="/" replace />} />
-          <Route path="/index.html" element={<Navigate to="/" replace />} />
+      <main id="main-content" className="flex-1">
+        <div key={location.pathname} className="page-enter">
+          <React.Suspense fallback={<Loader text="Loading view..." className="py-16" />}>
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <LandingView
+                    totalDivertedMeals={totalDivertedMeals}
+                    availableListings={availableListings}
+                    loading={listingsLoading}
+                    onAction={handleAction}
+                    onHeroStateChange={handleHeroStateChange}
+                  />
+                }
+              />
+              <Route
+                path="/donate"
+                element={
+                  <DonateView
+                    listings={listings}
+                    loading={listingsLoading}
+                    onPostListing={handlePostListing}
+                    onAction={handleAction}
+                  />
+                }
+              />
+              <Route
+                path="/courier"
+                element={
+                  <CourierView
+                    listings={listings}
+                    loading={listingsLoading}
+                    onAction={handleAction}
+                  />
+                }
+              />
+              <Route
+                path="/ngo"
+                element={
+                  <NgoView
+                    listings={listings}
+                    loading={listingsLoading}
+                    onAction={handleAction}
+                  />
+                }
+              />
+              <Route path="/impact" element={<ImpactView />} />
+              <Route path="/recognition" element={<RecognitionView listings={listings} />} />
 
-          {/* 404 Catch-all */}
-          <Route path="*" element={<NotFoundView />} />
-        </Routes>
-        </React.Suspense>
+              {/* Redirect legacy routes to Recognition */}
+              <Route path="/portal" element={<Navigate to="/recognition" replace />} />
+              <Route path="/portal/:role" element={<Navigate to="/recognition" replace />} />
+              <Route path="/game" element={<Navigate to="/recognition" replace />} />
+
+              <Route path="*" element={<NotFoundView />} />
+            </Routes>
+          </React.Suspense>
+        </div>
       </main>
 
-      {/* Shared Unified Footer */}
       <Footer />
 
-      {/* Auth Modal */}
       <AuthModal isOpen={authModalOpen} onClose={closeAuthModal} options={authModalOptions} />
     </div>
   );
@@ -205,13 +259,16 @@ function MainAppContent() {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <ToastProvider>
-          <MainAppContent />
-        </ToastProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <MainAppContent />
+          </BrowserRouter>
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }
+
 export default App;

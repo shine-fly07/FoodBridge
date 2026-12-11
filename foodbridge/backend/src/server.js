@@ -4,6 +4,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { fileURLToPath } from "url";
 import path from "path";
+import { readFileSync } from "fs";
 import { validateEnvironment } from "./config/env.js";
 import { pool, checkDbConnection } from "./config/db.js";
 import { AppError, globalErrorHandler } from "./middleware/errors.js";
@@ -18,20 +19,43 @@ import {
   loginSchema,
 } from "./controllers/userController.js";
 import {
+  createListingSchema,
+  acceptNgoSchema,
   listListings,
   createListing,
+<<<<<<< HEAD
   createListingSchema,
   acceptListing,
   acceptListingSchema,
+=======
+  acceptNgoListing,
+>>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   claimListing,
+  arriveListing,
   collectListing,
+<<<<<<< HEAD
   deliverListing,
   confirmDeliveryListing,
+=======
+  startDeliveryListing,
+  arriveDropoffListing,
+  deliverListing,
+  distributeListing,
+>>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   cancelListing,
+  notifyVolunteers,
   monthlyImpact,
   pipelineSummary,
   sweepExpiredListings,
 } from "./controllers/listingController.js";
+import {
+  issueCertificate,
+  getCertificateById,
+} from "./controllers/certificateController.js";
+import {
+  reverseGeocode,
+  geocodeAddress,
+} from "./controllers/mapController.js";
 import {
   submitScore,
   getLeaderboard,
@@ -51,12 +75,31 @@ const app = express();
 // Security headers
 app.use(helmet());
 
-// CORS configuration
-const origins = (process.env.CORS_ORIGIN ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+// CORS configuration (driven by CORS_ORIGIN env var)
+const allowedOrigins = (process.env.CORS_ORIGIN ?? "")
+  .split(",")
+  .map((s) => s.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+const isDemoCorsAllowed = process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";
+
 app.use(
   cors({
-    origin: origins.length ? origins : true,
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.length === 0) {
+        return callback(null, true);
+      }
+      const normalized = origin.replace(/\/+$/, "");
+      if (allowedOrigins.includes(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new AppError("CORS_FORBIDDEN", 403, `Origin ${origin} is not allowed by CORS policy.`));
+    },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: isDemoCorsAllowed
+      ? ["Content-Type", "Authorization", "x-user-id", "x-api-key"]
+      : ["Content-Type", "Authorization", "x-api-key"],
   })
 );
 
@@ -88,13 +131,33 @@ const apiLimiter = rateLimit({
   skip: () => isTestEnv,
 });
 
+const mapLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: {
+    error: {
+      code: "RATE_LIMITED",
+      message: "Too many map geocoding requests. Please slow down.",
+    },
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => isTestEnv,
+});
+
 app.use("/api", apiLimiter);
 
 // Health check endpoint
+const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../package.json");
+const pkgVersion = JSON.parse(readFileSync(pkgPath, "utf8")).version || "0.1.0";
+const isDemoEnv = process.env.DEMO_MODE === "true" && process.env.NODE_ENV !== "production";
+
 app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     status: "healthy",
+    version: pkgVersion,
+    mode: isDemoEnv ? "demo" : "live",
     timestamp: new Date().toISOString(),
   });
 });
@@ -111,12 +174,33 @@ app.get("/api/users", getPartners); // backwards-compatible safe partner summary
 // --- Core Surplus Food Pipeline ---
 app.get("/api/listings", listListings);
 app.post("/api/listings", authenticate, requireRole("donor"), validateBody(createListingSchema), createListing);
+<<<<<<< HEAD
 app.post("/api/listings/:id/accept", authenticate, requireRole("ngo"), validateBody(acceptListingSchema), acceptListing);
+=======
+app.post("/api/listings/:id/accept-ngo", authenticate, requireRole("ngo"), validateBody(acceptNgoSchema), acceptNgoListing);
+>>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
 app.post("/api/listings/:id/claim", authenticate, requireRole("volunteer"), claimListing);
+app.post("/api/listings/:id/arrive", authenticate, requireRole("volunteer"), arriveListing);
 app.post("/api/listings/:id/collect", authenticate, requireRole("volunteer"), collectListing);
+<<<<<<< HEAD
 app.post("/api/listings/:id/deliver", authenticate, requireRole("volunteer"), deliverListing);
 app.post("/api/listings/:id/confirm-delivery", authenticate, requireRole("ngo"), confirmDeliveryListing);
+=======
+app.post("/api/listings/:id/start-delivery", authenticate, requireRole("volunteer"), startDeliveryListing);
+app.post("/api/listings/:id/arrive-dropoff", authenticate, requireRole("volunteer"), arriveDropoffListing);
+app.post("/api/listings/:id/deliver", authenticate, requireRole("volunteer"), deliverListing);
+app.post("/api/listings/:id/distribute", authenticate, requireRole("ngo"), distributeListing);
+>>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
 app.post("/api/listings/:id/cancel", authenticate, requireRole("donor"), cancelListing);
+app.post("/api/volunteer-alerts", authenticate, requireRole("ngo"), notifyVolunteers);
+
+// --- Map & Geocoding (Nominatim rate-limited & cached) ---
+app.get("/api/map/reverse", mapLimiter, reverseGeocode);
+app.get("/api/map/geocode", mapLimiter, geocodeAddress);
+
+// --- Social Service Recognition Certificates ---
+app.post("/api/certificates", authenticate, issueCertificate);
+app.get("/api/certificates/:id", getCertificateById);
 
 // --- Impact Metrics ---
 app.get("/api/impact/summary", pipelineSummary);

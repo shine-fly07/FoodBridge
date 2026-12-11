@@ -2,24 +2,26 @@ import React from "react";
 
 export function Badge({ children, variant = "neutral", size = "sm", className = "", ...props }) {
   const sizeStyles = {
-    sm: "px-2.5 py-0.5 text-xs",
+    sm: "px-2.5 py-0.5 text-xs font-medium",
     md: "px-3 py-1 text-xs font-semibold",
     lg: "px-3.5 py-1.5 text-sm font-semibold",
   };
 
   const variantStyles = {
-    neutral: "bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)] border border-[var(--color-border)]",
-    leaf: "bg-[var(--color-leaf-green-alpha)] text-[var(--color-leaf-green)] border border-[var(--color-leaf-green)]/30 font-semibold",
-    success: "bg-emerald-50 text-emerald-800 border border-emerald-300 font-semibold",
-    mango: "bg-[var(--color-mustard-alpha)] text-[#8C600B] border border-[var(--color-mustard)]/40 font-semibold",
-    warning: "bg-amber-50 text-amber-800 border border-amber-300 font-semibold",
-    danger: "bg-[var(--color-tomato-alpha)] text-[var(--color-tomato-dark)] border border-[var(--color-tomato-orange)]/40 font-bold",
-    info: "bg-blue-50 text-blue-800 border border-blue-200 font-semibold",
+    neutral: "bg-[var(--secondary-soft)] text-[var(--text-on-secondary)] border border-[var(--border)]",
+    leaf: "bg-[var(--highlight-tint)] text-[var(--text)] border border-[var(--border)] font-semibold",
+    primary: "bg-[var(--highlight-tint)] text-[var(--link-and-focus)] border border-[var(--border)] font-semibold",
+    success: "bg-[var(--status-success-bg)] text-[var(--status-success-text)] border border-[var(--status-success-border)] font-semibold",
+    accent: "bg-[var(--accent)] text-[var(--accent-text)] border border-transparent font-semibold",
+    mango: "bg-[var(--accent)] text-[var(--accent-text)] border border-transparent font-semibold",
+    warning: "bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border border-[var(--status-warning-border)] font-semibold",
+    danger: "bg-[var(--status-error-bg)] text-[var(--status-error-text)] border border-[var(--status-error-border)] font-semibold",
+    info: "bg-[var(--status-info-bg)] text-[var(--status-info-text)] border border-[var(--status-info-border)] font-semibold",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full font-['Quicksand'] ${sizeStyles[size] || sizeStyles.sm} ${
+      className={`inline-flex items-center gap-1.5 rounded-full font-sans ${sizeStyles[size] || sizeStyles.sm} ${
         variantStyles[variant] || variantStyles.neutral
       } ${className}`}
       {...props}

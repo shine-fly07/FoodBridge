@@ -1,5 +1,7 @@
 import pg from "pg";
 import bcrypt from "bcryptjs";
+import { fileURLToPath } from "url";
+import path from "path";
 
 const databaseUrl = process.env.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/foodbridge";
 
@@ -30,26 +32,26 @@ export async function runSeed() {
     const demoUsers = [
       {
         id: 1,
-        name: "Campus Canteen Manager",
+        name: "Campus Canteen Manager (Demo)",
         email: "donor@foodbridge.org",
         role: "donor",
-        org: "Green Valley Dining Hall",
+        org: "Green Valley Dining Hall [DEMO ONLY]",
         phone: "+91 98765 43210",
       },
       {
         id: 2,
-        name: "Courier Alex",
+        name: "Courier Alex (Demo)",
         email: "volunteer@foodbridge.org",
         role: "volunteer",
-        org: "Swift Rescue Network",
+        org: "Swift Rescue Network [DEMO ONLY]",
         phone: "+91 98765 43211",
       },
       {
         id: 3,
-        name: "Hope Shelter Staff",
+        name: "Hope Shelter Staff (Demo)",
         email: "ngo@foodbridge.org",
         role: "ngo",
-        org: "Hope Community Shelter",
+        org: "Hope Community Shelter [DEMO ONLY]",
         phone: "+91 98765 43212",
       },
     ];
@@ -80,6 +82,8 @@ export async function runSeed() {
         title: "50 Servings Fresh Veg Curry & Rice",
         meals: 50,
         pickup_address: "Student Center Gate 3, Central Campus",
+        pickup_latitude: 12.9716,
+        pickup_longitude: 77.5946,
         notes: "Packed in sanitized hot containers. Ready for immediate pickup.",
         expires_at: new Date(now + 130 * 60000), // ~2h 10m
         status: "available",
@@ -93,6 +97,8 @@ export async function runSeed() {
         title: "35 Packets Fresh Sandwiches & Fruit",
         meals: 35,
         pickup_address: "Faculty Club Dining, West Wing",
+        pickup_latitude: 12.9732,
+        pickup_longitude: 77.5961,
         notes: "Vegetarian and vegan options clearly labeled.",
         expires_at: new Date(now + 65 * 60000), // ~1h 05m
         status: "available",
@@ -106,6 +112,8 @@ export async function runSeed() {
         title: "40 Portions Pasta & Salad Trays",
         meals: 40,
         pickup_address: "Main Kitchen Receiving Dock",
+        pickup_latitude: 12.9701,
+        pickup_longitude: 77.5931,
         notes: "Chilled storage. Courier assigned.",
         expires_at: new Date(now + 90 * 60000),
         status: "claimed",
@@ -119,6 +127,8 @@ export async function runSeed() {
         title: "60 Servings Steamed Rice & Dal",
         meals: 60,
         pickup_address: "Hostel 4 Canteen Kitchen",
+        pickup_latitude: 12.9685,
+        pickup_longitude: 77.5919,
         notes: "Successfully delivered to Hope Shelter.",
         expires_at: new Date(now - 20 * 60000),
         status: "distributed",
@@ -130,12 +140,14 @@ export async function runSeed() {
 
     for (const l of demoListings) {
       await client.query(
-        `INSERT INTO listings (id, donor_id, title, meals, pickup_address, notes, expires_at, status, volunteer_id, ngo_id, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        `INSERT INTO listings (id, donor_id, title, meals, pickup_address, pickup_latitude, pickup_longitude, notes, expires_at, status, volunteer_id, ngo_id, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          ON CONFLICT (id) DO UPDATE SET
            title = EXCLUDED.title,
            meals = EXCLUDED.meals,
            pickup_address = EXCLUDED.pickup_address,
+           pickup_latitude = EXCLUDED.pickup_latitude,
+           pickup_longitude = EXCLUDED.pickup_longitude,
            notes = EXCLUDED.notes,
            expires_at = EXCLUDED.expires_at,
            status = EXCLUDED.status,
@@ -147,6 +159,8 @@ export async function runSeed() {
           l.title,
           l.meals,
           l.pickup_address,
+          l.pickup_latitude,
+          l.pickup_longitude,
           l.notes,
           l.expires_at,
           l.status,
@@ -171,7 +185,7 @@ export async function runSeed() {
   }
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   runSeed().catch((err) => {
     console.error(err);
     process.exit(1);

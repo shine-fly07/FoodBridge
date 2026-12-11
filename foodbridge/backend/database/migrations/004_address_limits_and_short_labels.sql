@@ -1,0 +1,6 @@
+ALTER TABLE listings
+  ALTER COLUMN title TYPE VARCHAR(160),
+  ALTER COLUMN pickup_address TYPE VARCHAR(300),
+  ALTER COLUMN dropoff_address TYPE VARCHAR(300),
+  ADD COLUMN IF NOT EXISTS pickup_short_label VARCHAR(80),
+  ADD COLUMN IF NOT EXISTS dropoff_short_label VARCHAR(80);
