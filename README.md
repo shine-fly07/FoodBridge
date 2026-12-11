@@ -4,6 +4,12 @@
 
 # FoodBridge
 
+## Start the website on Windows
+
+Double-click [start-foodbridge.bat](start-foodbridge.bat) after opening the project folder.
+It starts the demo backend and web portal, then opens `http://127.0.0.1:5174` in your
+default browser. Keep the two opened terminal windows running while using the website.
+
 **Redirect surplus dining-hall and restaurant meals to volunteer couriers and local shelters before food-safety countdowns expire.**
 
 ---

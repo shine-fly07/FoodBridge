@@ -80,9 +80,6 @@ function formatListingRow(r, now = Date.now()) {
     title: r.title,
     meals: Number(r.meals),
     pickupAddress: r.pickup_address,
-<<<<<<< HEAD
-    dropoffAddress: r.dropoff_address || null,
-=======
     pickupShortLabel: r.pickup_short_label || buildShortAddressLabel(r.pickup_address),
     dropoffAddress: r.dropoff_address || null,
     dropoffShortLabel: r.dropoff_short_label || (r.dropoff_address ? buildShortAddressLabel(r.dropoff_address) : null),
@@ -90,7 +87,6 @@ function formatListingRow(r, now = Date.now()) {
     pickupLongitude: r.pickup_longitude != null ? Number(r.pickup_longitude) : null,
     dropoffLatitude: r.dropoff_latitude != null ? Number(r.dropoff_latitude) : null,
     dropoffLongitude: r.dropoff_longitude != null ? Number(r.dropoff_longitude) : null,
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
     notes: r.notes || null,
     expiresAt: r.expires_at,
     status: r.status,
@@ -122,11 +118,8 @@ function formatListingRow(r, now = Date.now()) {
     claimedAt: r.claimed_at || null,
     arrivedAtPickupAt: r.arrived_at_pickup_at || null,
     collectedAt: r.collected_at || null,
-<<<<<<< HEAD
-=======
     outForDeliveryAt: r.out_for_delivery_at || null,
     arrivedAtDropoffAt: r.arrived_at_dropoff_at || null,
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
     deliveredAt: r.delivered_at || null,
     distributedAt: r.distributed_at || null,
   };
@@ -226,21 +219,6 @@ export async function createListing(req, res, next) {
 }
 
 /**
-<<<<<<< HEAD
- * Reserve a donor listing for an NGO and set the delivery destination.
- */
-export async function acceptListing(req, res, next) {
-  const listingId = Number(req.params.id);
-  const { dropoffAddress } = req.body;
-
-  try {
-    const { rows, rowCount } = await pool.query(
-      `UPDATE listings
-       SET status = 'accepted', ngo_id = $2, dropoff_address = $3, updated_at = now()
-       WHERE id = $1 AND status = 'available' AND expires_at > now()
-       RETURNING *`,
-      [listingId, req.user.id, dropoffAddress]
-=======
  * NGO accepts an available donation and sets drop-off address/pin.
  */
 export async function acceptNgoListing(req, res, next) {
@@ -256,7 +234,6 @@ export async function acceptNgoListing(req, res, next) {
        WHERE id = $1 AND status = 'available' AND expires_at > now()
        RETURNING *`,
       [listingId, req.user.id, dropoffAddress, dropoffShortLabel, dropoffLatitude ?? null, dropoffLongitude ?? null]
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
     );
 
     if (rowCount === 0) {
@@ -264,21 +241,14 @@ export async function acceptNgoListing(req, res, next) {
       if (!check.rows || check.rows.length === 0) {
         throw new AppError("NOT_FOUND", 404, "Listing not found.");
       }
-<<<<<<< HEAD
       const item = check.rows[0];
-      if (item.status !== "available") {
-        throw new AppError("ALREADY_ACCEPTED", 409, "This listing is no longer available for NGO acceptance.");
-      }
       if (new Date(item.expires_at).getTime() <= Date.now()) {
         throw new AppError("EXPIRED", 409, "This listing has expired and can no longer be accepted.");
       }
-      throw new AppError("CONFLICT", 409, "Could not accept listing due to state conflict.");
-=======
-      if (new Date(check.rows[0].expires_at).getTime() <= Date.now()) {
-        throw new AppError("EXPIRED", 409, "This listing has expired and can no longer be accepted.");
+      if (item.status !== "available") {
+        throw new AppError("ALREADY_ACCEPTED", 409, "This listing is no longer available for NGO acceptance.");
       }
       throw new AppError("CONFLICT", 409, "Donation is no longer available for NGO acceptance.");
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
     }
 
     const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
@@ -296,14 +266,10 @@ export async function claimListing(req, res, next) {
   const listingId = Number(req.params.id);
 
   try {
-    const { rows, rowCount } = await pool.query(
+    const { rowCount } = await pool.query(
       `UPDATE listings
        SET status = 'claimed', volunteer_id = $2, claimed_at = now(), updated_at = now()
-<<<<<<< HEAD
        WHERE id = $1 AND status = 'accepted' AND expires_at > now()
-=======
-       WHERE id = $1 AND ((status = 'available') OR (status = 'accepted' AND volunteer_id IS NULL)) AND expires_at > now()
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
        RETURNING *`,
       [listingId, req.user.id]
     );
@@ -314,14 +280,7 @@ export async function claimListing(req, res, next) {
         throw new AppError("NOT_FOUND", 404, "Listing not found.");
       }
       const item = check.rows[0];
-<<<<<<< HEAD
       if (item.status === "expired" || (["available", "accepted"].includes(item.status) && new Date(item.expires_at).getTime() <= Date.now())) {
-=======
-      if (item.status !== "available" && item.status !== "accepted") {
-        throw new AppError("ALREADY_CLAIMED", 409, "This listing has already been claimed by another courier.");
-      }
-      if (new Date(item.expires_at).getTime() <= Date.now()) {
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
         throw new AppError("EXPIRED", 409, "This listing has expired and can no longer be claimed.");
       }
       if (item.status === "available") {
@@ -406,9 +365,6 @@ export async function collectListing(req, res, next) {
 }
 
 /**
-<<<<<<< HEAD
- * Mark a collected listing delivered (only the assigned volunteer can confirm).
-=======
  * Volunteer starts transit toward NGO drop-off.
  */
 export async function startDeliveryListing(req, res, next) {
@@ -471,9 +427,12 @@ export async function arriveDropoffListing(req, res, next) {
  */
 export async function deliverListing(req, res, next) {
   const listingId = Number(req.params.id);
+
   try {
     const check = await pool.query("SELECT id, status, volunteer_id FROM listings WHERE id = $1", [listingId]);
-    if (!check.rows?.length) throw new AppError("NOT_FOUND", 404, "Listing not found.");
+    if (!check.rows || check.rows.length === 0) {
+      throw new AppError("NOT_FOUND", 404, "Listing not found.");
+    }
     const item = check.rows[0];
     if (!["out_for_delivery", "arrived_at_dropoff", "collected", "picked_up"].includes(item.status)) {
       throw new AppError("INVALID_STATE", 409, "Listing cannot be marked delivered in its current state.");
@@ -482,12 +441,17 @@ export async function deliverListing(req, res, next) {
       throw new AppError("NOT_OWNER", 403, "Only the assigned courier can mark delivery completed.");
     }
 
-    await pool.query(
+    const { rowCount } = await pool.query(
       `UPDATE listings
        SET status = 'delivered', delivered_at = now(), updated_at = now()
-       WHERE id = $1 AND volunteer_id = $2`,
+       WHERE id = $1 AND status IN ('out_for_delivery', 'arrived_at_dropoff', 'collected', 'picked_up') AND volunteer_id = $2
+       RETURNING *`,
       [listingId, req.user.id]
     );
+    if (rowCount === 0) {
+      throw new AppError("CONFLICT", 409, "Delivery status changed before it could be reported.");
+    }
+
     const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
     res.json(formatListingRow(fullRow.rows[0]));
   } catch (err) {
@@ -496,35 +460,17 @@ export async function deliverListing(req, res, next) {
 }
 
 /**
- * Atomic Distribute Listing (NGO only).
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
+ * NGO confirms distribution after courier delivery.
  */
-export async function deliverListing(req, res, next) {
+export async function distributeListing(req, res, next) {
   const listingId = Number(req.params.id);
 
   try {
-<<<<<<< HEAD
-    const check = await pool.query("SELECT id, status, volunteer_id FROM listings WHERE id = $1", [listingId]);
-=======
     const check = await pool.query("SELECT id, status, ngo_id FROM listings WHERE id = $1", [listingId]);
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
-    if (!check.rows || check.rows.length === 0) {
+    if (!check.rows?.length) {
       throw new AppError("NOT_FOUND", 404, "Listing not found.");
     }
     const item = check.rows[0];
-<<<<<<< HEAD
-    if (item.status !== "collected") {
-      throw new AppError("INVALID_STATE", 409, "Food must be marked collected before delivery can be confirmed.");
-    }
-    if (item.volunteer_id !== req.user.id) {
-      throw new AppError("NOT_OWNER", 403, "Only the courier assigned to this delivery can confirm it.");
-    }
-
-    const { rows, rowCount } = await pool.query(
-      `UPDATE listings
-       SET status = 'delivered', delivered_at = now(), updated_at = now()
-       WHERE id = $1 AND status = 'collected' AND volunteer_id = $2
-=======
     if (item.ngo_id && item.ngo_id !== req.user.id) {
       throw new AppError("NOT_OWNER", 403, "Only the NGO that accepted this delivery can confirm distribution.");
     }
@@ -532,11 +478,11 @@ export async function deliverListing(req, res, next) {
       throw new AppError("INVALID_STATE", 409, "Food must be marked collected by courier before shelter distribution.");
     }
 
-    await pool.query(
+    const { rows, rowCount } = await pool.query(
       `UPDATE listings
        SET status = 'distributed', ngo_id = $2, distributed_at = now(), updated_at = now()
-       WHERE id = $1 AND status IN ('collected', 'picked_up', 'arrived_at_dropoff', 'delivered')
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
+       WHERE id = $1 AND (ngo_id IS NULL OR ngo_id = $2)
+         AND status IN ('collected', 'picked_up', 'arrived_at_dropoff', 'delivered')
        RETURNING *`,
       [listingId, req.user.id]
     );
@@ -544,7 +490,7 @@ export async function deliverListing(req, res, next) {
       throw new AppError("CONFLICT", 409, "Delivery was already reported.");
     }
 
-    const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [listingId]);
+    const fullRow = await pool.query(`${SELECT_BASE} WHERE l.id = $1`, [rows[0].id]);
     res.json(formatListingRow(fullRow.rows[0]));
   } catch (err) {
     next(err);
@@ -570,7 +516,7 @@ export async function confirmDeliveryListing(req, res, next) {
       throw new AppError("NOT_OWNER", 403, "Only the NGO assigned to this delivery can confirm receipt.");
     }
 
-    const { rows, rowCount } = await pool.query(
+    const { rowCount } = await pool.query(
       `UPDATE listings
        SET status = 'distributed', distributed_at = now(), updated_at = now()
        WHERE id = $1 AND status = 'delivered' AND ngo_id = $2
@@ -648,29 +594,19 @@ export async function cancelListing(req, res, next) {
 
 /**
  * Live platform impact summary with server-calculated environmental factors.
- * Definition: meals diverted = status IN ('collected', 'delivered', 'distributed').
+ * Meals are diverted once they are collected or later in the delivery pipeline.
  */
 export async function pipelineSummary(_req, res, next) {
   try {
     const { rows } = await pool.query(
       `SELECT
-<<<<<<< HEAD
-         COUNT(*) FILTER (WHERE status = 'accepted' AND expires_at > now())::int AS available,
-         COUNT(*) FILTER (WHERE status = 'claimed')::int AS claimed,
-         COUNT(*) FILTER (WHERE status = 'collected')::int AS collected,
-         COUNT(*) FILTER (WHERE status = 'delivered')::int AS delivered,
-         COUNT(*) FILTER (WHERE status = 'distributed')::int AS distributed,
-         (COUNT(*) FILTER (WHERE status IN ('accepted', 'claimed') AND expires_at > now())
-          + COUNT(*) FILTER (WHERE status IN ('collected', 'delivered')))::int AS active_listings,
-         COALESCE(SUM(meals) FILTER (WHERE status IN ('collected', 'delivered', 'distributed')), 0)::int AS meals_diverted
-=======
          COUNT(*) FILTER (WHERE status = 'available' AND expires_at > now())::int AS available,
          COUNT(*) FILTER (WHERE status IN ('claimed', 'accepted', 'arrived_at_pickup'))::int AS claimed,
          COUNT(*) FILTER (WHERE status IN ('collected', 'picked_up', 'out_for_delivery', 'arrived_at_dropoff'))::int AS collected,
-         COUNT(*) FILTER (WHERE status IN ('delivered', 'distributed'))::int AS distributed,
+         COUNT(*) FILTER (WHERE status = 'delivered')::int AS delivered,
+         COUNT(*) FILTER (WHERE status = 'distributed')::int AS distributed,
          (COUNT(*) FILTER (WHERE status = 'available' AND expires_at > now()) + COUNT(*) FILTER (WHERE status IN ('claimed', 'accepted', 'arrived_at_pickup')))::int AS active_listings,
          COALESCE(SUM(meals) FILTER (WHERE status IN ('collected', 'picked_up', 'out_for_delivery', 'arrived_at_dropoff', 'delivered', 'distributed')), 0)::int AS meals_diverted
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
        FROM listings`
     );
 
@@ -710,11 +646,7 @@ export async function monthlyImpact(req, res, next) {
       `SELECT COALESCE(SUM(l.meals), 0)::int AS meals,
               COUNT(*)::int AS listings
        FROM listings l
-<<<<<<< HEAD
-       WHERE l.status IN ('collected', 'delivered', 'distributed')
-=======
        WHERE l.status IN ('collected', 'picked_up', 'out_for_delivery', 'arrived_at_dropoff', 'delivered', 'distributed')
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
          AND l.collected_at >= date_trunc('month', now())
          AND ($1::int IS NULL OR l.donor_id = $1)`,
       [Number.isInteger(donorId) ? donorId : null]

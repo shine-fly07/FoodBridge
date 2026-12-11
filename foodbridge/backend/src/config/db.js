@@ -250,22 +250,14 @@ function handleMemoryQuery(text, params = []) {
   // Listings pipeline & summary queries
   if (sql.includes("FROM listings") && (sql.includes("meals_diverted") || sql.includes("SUM(l.meals)") || sql.includes("COUNT(*) FILTER"))) {
     const available = memoryStore.listings.filter(
-      (l) => l.status === "accepted" && (!l.expires_at || new Date(l.expires_at).getTime() > now)
+      (l) => l.status === "available" && (!l.expires_at || new Date(l.expires_at).getTime() > now)
     ).length;
-<<<<<<< HEAD
-    const claimed = memoryStore.listings.filter((l) => l.status === "claimed").length;
-    const collected = memoryStore.listings.filter((l) => l.status === "collected").length;
+    const claimed = memoryStore.listings.filter((l) => ["claimed", "accepted", "arrived_at_pickup"].includes(l.status)).length;
+    const collected = memoryStore.listings.filter((l) => ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff"].includes(l.status)).length;
     const delivered = memoryStore.listings.filter((l) => l.status === "delivered").length;
     const distributed = memoryStore.listings.filter((l) => l.status === "distributed").length;
     const mealsDiverted = memoryStore.listings
-      .filter((l) => ["collected", "delivered", "distributed"].includes(l.status))
-=======
-    const claimed = memoryStore.listings.filter((l) => ["claimed", "accepted", "arrived_at_pickup"].includes(l.status)).length;
-    const collected = memoryStore.listings.filter((l) => ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff"].includes(l.status)).length;
-    const distributed = memoryStore.listings.filter((l) => ["delivered", "distributed"].includes(l.status)).length;
-    const mealsDiverted = memoryStore.listings
       .filter((l) => ["collected", "picked_up", "out_for_delivery", "arrived_at_dropoff", "delivered", "distributed"].includes(l.status))
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
       .reduce((acc, l) => acc + (Number(l.meals) || 0), 0);
 
     return {
@@ -276,7 +268,7 @@ function handleMemoryQuery(text, params = []) {
           collected,
           delivered,
           distributed,
-          active_listings: available + claimed + collected + delivered,
+          active_listings: available + claimed,
           meals_diverted: mealsDiverted,
           total_meals: mealsDiverted,
           meals: mealsDiverted,
@@ -344,21 +336,12 @@ function handleMemoryQuery(text, params = []) {
     const item = memoryStore.listings.find((l) => l.id === id);
     if (!item) return { rows: [], rowCount: 0 };
 
-<<<<<<< HEAD
     if (sql.includes("SET status = 'accepted'") || sql.includes("SET status='accepted'")) {
-=======
-    if (sql.includes("SET status = 'accepted'")) {
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
       if (item.status !== "available" || (item.expires_at && new Date(item.expires_at).getTime() <= now)) {
         return { rows: [], rowCount: 0 };
       }
       item.status = "accepted";
       item.ngo_id = Number(params[1]);
-<<<<<<< HEAD
-      item.dropoff_address = params[2];
-      const ngo = memoryStore.users.find((u) => u.id === item.ngo_id);
-      if (ngo) item.ngo_org = ngo.org || ngo.name;
-=======
       const ngo = memoryStore.users.find((u) => u.id === item.ngo_id);
       item.ngo_org = ngo ? ngo.org || ngo.name : "Community Shelter";
       item.dropoff_address = params[2] || item.ngo_org;
@@ -366,17 +349,12 @@ function handleMemoryQuery(text, params = []) {
       item.dropoff_latitude = params[4] != null ? Number(params[4]) : null;
       item.dropoff_longitude = params[5] != null ? Number(params[5]) : null;
       item.accepted_at = new Date().toISOString();
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
       return { rows: [item], rowCount: 1 };
     }
 
     if (sql.includes("SET status = 'claimed'") || sql.includes("SET status='claimed'")) {
-<<<<<<< HEAD
-      if (item.status !== "accepted" || (item.expires_at && new Date(item.expires_at).getTime() <= now)) {
-=======
-      const canClaim = item.status === "available" || (item.status === "accepted" && !item.volunteer_id);
+      const canClaim = item.status === "accepted" && !item.volunteer_id;
       if (!canClaim || (item.expires_at && new Date(item.expires_at).getTime() <= now)) {
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
         return { rows: [], rowCount: 0 };
       }
       item.status = "claimed";
@@ -405,10 +383,6 @@ function handleMemoryQuery(text, params = []) {
       return { rows: [item], rowCount: 1 };
     }
 
-<<<<<<< HEAD
-    if (sql.includes("SET status = 'delivered'") || sql.includes("SET status='delivered'")) {
-      if (item.status !== "collected" || item.volunteer_id !== Number(params[1])) {
-=======
     if (sql.includes("SET status = 'out_for_delivery'")) {
       if (!["collected", "picked_up"].includes(item.status) || item.volunteer_id !== Number(params[1])) {
         return { rows: [], rowCount: 0 };
@@ -429,7 +403,6 @@ function handleMemoryQuery(text, params = []) {
 
     if (sql.includes("SET status = 'delivered'")) {
       if (!["out_for_delivery", "arrived_at_dropoff", "collected", "picked_up"].includes(item.status) || item.volunteer_id !== Number(params[1])) {
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
         return { rows: [], rowCount: 0 };
       }
       item.status = "delivered";
@@ -438,14 +411,11 @@ function handleMemoryQuery(text, params = []) {
     }
 
     if (sql.includes("SET status = 'distributed'") || sql.includes("SET status='distributed'")) {
-<<<<<<< HEAD
-      if (item.status !== "delivered" || item.ngo_id !== Number(params[1])) {
-=======
       if (!["collected", "picked_up", "arrived_at_dropoff", "delivered"].includes(item.status)) {
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
         return { rows: [], rowCount: 0 };
       }
       item.status = "distributed";
+      item.ngo_id = Number(params[1]);
       item.distributed_at = new Date().toISOString();
       return { rows: [item], rowCount: 1 };
     }

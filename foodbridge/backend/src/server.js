@@ -23,25 +23,15 @@ import {
   acceptNgoSchema,
   listListings,
   createListing,
-<<<<<<< HEAD
-  createListingSchema,
-  acceptListing,
-  acceptListingSchema,
-=======
   acceptNgoListing,
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   claimListing,
   arriveListing,
   collectListing,
-<<<<<<< HEAD
-  deliverListing,
-  confirmDeliveryListing,
-=======
   startDeliveryListing,
   arriveDropoffListing,
   deliverListing,
+  confirmDeliveryListing,
   distributeListing,
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   cancelListing,
   notifyVolunteers,
   monthlyImpact,
@@ -174,23 +164,16 @@ app.get("/api/users", getPartners); // backwards-compatible safe partner summary
 // --- Core Surplus Food Pipeline ---
 app.get("/api/listings", listListings);
 app.post("/api/listings", authenticate, requireRole("donor"), validateBody(createListingSchema), createListing);
-<<<<<<< HEAD
-app.post("/api/listings/:id/accept", authenticate, requireRole("ngo"), validateBody(acceptListingSchema), acceptListing);
-=======
+app.post("/api/listings/:id/accept", authenticate, requireRole("ngo"), validateBody(acceptNgoSchema), acceptNgoListing);
 app.post("/api/listings/:id/accept-ngo", authenticate, requireRole("ngo"), validateBody(acceptNgoSchema), acceptNgoListing);
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
 app.post("/api/listings/:id/claim", authenticate, requireRole("volunteer"), claimListing);
 app.post("/api/listings/:id/arrive", authenticate, requireRole("volunteer"), arriveListing);
 app.post("/api/listings/:id/collect", authenticate, requireRole("volunteer"), collectListing);
-<<<<<<< HEAD
-app.post("/api/listings/:id/deliver", authenticate, requireRole("volunteer"), deliverListing);
-app.post("/api/listings/:id/confirm-delivery", authenticate, requireRole("ngo"), confirmDeliveryListing);
-=======
 app.post("/api/listings/:id/start-delivery", authenticate, requireRole("volunteer"), startDeliveryListing);
 app.post("/api/listings/:id/arrive-dropoff", authenticate, requireRole("volunteer"), arriveDropoffListing);
 app.post("/api/listings/:id/deliver", authenticate, requireRole("volunteer"), deliverListing);
+app.post("/api/listings/:id/confirm-delivery", authenticate, requireRole("ngo"), confirmDeliveryListing);
 app.post("/api/listings/:id/distribute", authenticate, requireRole("ngo"), distributeListing);
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
 app.post("/api/listings/:id/cancel", authenticate, requireRole("donor"), cancelListing);
 app.post("/api/volunteer-alerts", authenticate, requireRole("ngo"), notifyVolunteers);
 

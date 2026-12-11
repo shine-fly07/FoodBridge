@@ -30,49 +30,15 @@ CREATE TABLE IF NOT EXISTS audits (
 
 -- ===== Core platform: users & listings =====
 CREATE TABLE IF NOT EXISTS users (
-<<<<<<< HEAD
   id            SERIAL PRIMARY KEY,
   name          VARCHAR(60) NOT NULL,
-  email         VARCHAR(120) NOT NULL,
+  email         VARCHAR(120) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   role          VARCHAR(10) NOT NULL CHECK (role IN ('donor','volunteer','ngo')),
-  org           VARCHAR(80),                       -- restaurant, campus, hostel, NGO name
+  org           VARCHAR(80),
   phone         VARCHAR(20),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (email);
-CREATE INDEX IF NOT EXISTS idx_users_role ON users (role);
-
-CREATE TABLE IF NOT EXISTS listings (
-  id               SERIAL PRIMARY KEY,
-  donor_id         INTEGER NOT NULL REFERENCES users(id),
-  title            VARCHAR(80) NOT NULL,
-  meals            INTEGER NOT NULL CHECK (meals > 0),
-  pickup_address   VARCHAR(160) NOT NULL,
-  notes            TEXT,
-  expires_at       TIMESTAMPTZ NOT NULL,
-  status           VARCHAR(12) NOT NULL DEFAULT 'available'
-                   CHECK (status IN ('available','accepted','claimed','collected','delivered','distributed','cancelled','expired')),
-  volunteer_id     INTEGER REFERENCES users(id),
-  ngo_id           INTEGER REFERENCES users(id),
-  dropoff_address  VARCHAR(160),
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-  claimed_at       TIMESTAMPTZ,
-  collected_at     TIMESTAMPTZ,
-  delivered_at     TIMESTAMPTZ,
-  distributed_at   TIMESTAMPTZ,
-=======
-  id             SERIAL PRIMARY KEY,
-  name           VARCHAR(60) NOT NULL,
-  email          VARCHAR(120) NOT NULL UNIQUE,
-  password_hash  VARCHAR(255) NOT NULL,
-  role           VARCHAR(10) NOT NULL CHECK (role IN ('donor','volunteer','ngo')),
-  org            VARCHAR(80),
-  phone          VARCHAR(20),
-  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at     TIMESTAMPTZ DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_users_role ON users (role);
 
@@ -100,7 +66,7 @@ CREATE TABLE IF NOT EXISTS listings (
   volunteer_id          INTEGER REFERENCES users(id),
   ngo_id                INTEGER REFERENCES users(id),
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at            TIMESTAMPTZ DEFAULT now(),
+  updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   accepted_at           TIMESTAMPTZ,
   claimed_at            TIMESTAMPTZ,
   arrived_at_pickup_at  TIMESTAMPTZ,
@@ -109,7 +75,6 @@ CREATE TABLE IF NOT EXISTS listings (
   arrived_at_dropoff_at TIMESTAMPTZ,
   delivered_at          TIMESTAMPTZ,
   distributed_at        TIMESTAMPTZ,
->>>>>>> 7d485abd2831bcb32c14b995dc9d51f7c5d9f9ff
   CONSTRAINT chk_expiry_future CHECK (expires_at > created_at)
 );
 CREATE INDEX IF NOT EXISTS idx_listings_status ON listings (status, expires_at);
