@@ -1,6 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://your-foodbridge-api.onrender.com/api/$1"
+    },
     { "source": "/landing.html", "destination": "/index.html" },
     { "source": "/donate.html", "destination": "/index.html" },
     { "source": "/courier.html", "destination": "/index.html" },

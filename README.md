@@ -87,11 +87,11 @@ FoodBridge/
 │   │   │   ├── services/         # api.js, adapters.js, authSession.js
 │   │   │   ├── styles/           # tokens.css
 │   │   │   └── views/            # LandingView, DonateView, CourierView, NgoView, ImpactView, NotFoundView
-│   │   ├── test/                 # Frontend unit tests (adapters & auth session)
-│   │   └── vercel.json           # SPA rewrite rules
+│   │   ├── test/                 # Frontend unit tests (adapters, in-memory auth, hero scroll)
+│   │   └── vercel.json           # Same-origin /api rewrite & SPA rewrite rules
 │   ├── backend/                  # Express API (Render / Railway root directory)
 │   │   ├── database/
-│   │   │   ├── migrations/       # 001_baseline.sql .. 004_address_limits_and_short_labels.sql
+│   │   │   ├── migrations/       # 001_baseline.sql .. 005_refresh_tokens.sql
 │   │   │   ├── migrate.js        # Schema migration runner
 │   │   │   ├── schema.sql        # Canonical PostgreSQL schema
 │   │   │   └── seed.js           # Development-only demo seed script
@@ -147,7 +147,7 @@ npm run dev:portal
 ### 3b. Run with PostgreSQL
 
 1. Configure `DATABASE_URL` and keep `DEMO_MODE` disabled in `foodbridge/.env`.
-2. Apply schema migrations (`001` through `004`) and optionally load development demo records:
+2. Apply schema migrations (`001` through `005`, including `refresh_tokens`) and optionally load development demo records:
    ```bash
    npm run db:setup
    npm run db:seed
@@ -185,7 +185,7 @@ Refer to [backend/.env.example](foodbridge/backend/.env.example), [web-portal/.e
 
 ### Web portal
 
-- `VITE_API_URL`
+- `VITE_API_URL` *(leave empty when using the same-origin `/api` proxy via Vite in dev or `vercel.json` in production)*
 
 ---
 
@@ -198,8 +198,8 @@ npm run test:frontend
 npm run test:backend
 ```
 
-- `test:frontend`: 8 unit tests across 2 suites covering response normalization, `NaN` guards, and JWT session handling.
-- `test:backend`: 18 Supertest API tests covering authentication, role and owner authorization, concurrency claim locking, extended geo-tracked delivery transitions, certificates, map validation, CORS, rate/body limits, production env guards, and shared field length limits.
+- `test:frontend`: 18 unit tests across 4 suites covering response normalization, `NaN` guards, in-memory JWT handling, cross-tab sync, hero scroll math, and landing routes.
+- `test:backend`: 22 Supertest API tests covering signup/login, rotating `httpOnly` refresh tokens, reuse detection, CSRF protection, per-account throttling, role and owner authorization, concurrency claim locking, geo-tracked delivery transitions, certificates, map validation, CORS, rate/body limits, production env guards, and shared field limits.
 
 ---
 
